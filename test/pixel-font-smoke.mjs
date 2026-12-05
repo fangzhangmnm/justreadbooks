@@ -56,6 +56,10 @@ try {
     check(`[dpr ${dpr}] 行高 = (8 + 3) 个字像素`, Math.abs(g.lh - 11 * unit) < 1e-3, JSON.stringify(g));
     check(`[dpr ${dpr}] 栏宽 = 整数个格子`, Math.abs(g.width / (6 * unit) - Math.round(g.width / (6 * unit))) < 1e-3, JSON.stringify(g));
     check(`[dpr ${dpr}] 栏左边落在整数个物理像素上`, Math.abs(g.left * dpr - Math.round(g.left * dpr)) < 1e-3, JSON.stringify(g));
+    // 边缘压暗（液晶主题、阅读中）在；比颜色前先把它藏起来，不然四周的暗角会算成「糊」
+    const vignette = await page.evaluate(() => { const st = getComputedStyle(document.body, "::after"); return st.content !== "none" && st.backgroundImage.includes("radial-gradient") && st.position === "fixed"; });
+    check(`[dpr ${dpr}] 液晶主题阅读时有边缘压暗`, vignette);
+    await page.addStyleTag({ content: "body::after { display: none !important; }" });
     // 先关掉点阵截一张（只许底色和字色两种），再开点阵截一张（只许底色 / 没亮的点 / 字色三种；被缝去掉的墨点全在格子边上）
     const dots = await page.evaluate(() => document.getElementById("reader").dataset.dots === "1");
     check(`[dpr ${dpr}] 点阵：倍数 ≥ 3、像素比是整数才画`, dots === (g.scale >= 3 && Number.isInteger(dpr)), `scale=${g.scale} dots=${dots}`);
@@ -72,18 +76,22 @@ try {
       const PAL = { bg: rgb(rs.getPropertyValue("--bg")), ghost: rgb(rs.getPropertyValue("--lcd-ghost")), ink: rgb(rs.getPropertyValue("--ink")) };
       const cls = (P, i) => { let best = "other", bd = 11; for (const [name, c] of Object.entries(PAL)) { const dd = Math.max(Math.abs(P.d[i] - c[0]), Math.abs(P.d[i + 1] - c[1]), Math.abs(P.d[i + 2] - c[2])); if (dd < bd) { bd = dd; best = name; } } return best; };   // 就近归类（暗点和底色本身只差 9/255）
       const rd = document.getElementById("reader"), gy = Math.round(parseFloat(getComputedStyle(rd).getPropertyValue("--px-grid-y")) * dpr);
-      const na = {}, nb = {}; let removed = 0, offGrid = 0, added = 0;
+      const na = {}, nb = {}; let removed = 0, offGrid = 0, added = 0, ghostInGap = 0;
+      const lhDev = Math.round(parseFloat(getComputedStyle(rd).getPropertyValue("--px-lh")) * dpr), hlDev = Math.round(parseFloat(getComputedStyle(rd).getPropertyValue("--px-hl")) * dpr);
       for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
         const i = (y * A.w + x) * 4, a = cls(A, i), b = cls(B, i);
         na[a] = (na[a] || 0) + 1; nb[b] = (nb[b] || 0) + 1;
         if (b === "ink" && a !== "ink") added++;
+        // 1602 式：字和字之间那一列（每格第 6 列）、行距那几行（每行 5×8 之外）不许有没亮的点
+        if (b === "ghost" && (x % (6 * k) >= 5 * k || (y % lhDev) < hlDev || (y % lhDev) >= hlDev + 8 * k)) ghostInGap++;
         if (a === "ink" && b !== "ink") { removed++; if (x % k !== k - 1 && ((y - gy) % k + k) % k !== k - 1) offGrid++; }
       }
-      return { plain: na, dotted: nb, removed, offGrid, added };
+      return { plain: na, dotted: nb, removed, offGrid, added, ghostInGap };
     }, [plain.toString("base64"), dotted.toString("base64"), g.scale, dpr]);
     check(`[dpr ${dpr}] 不带点阵：正文只有底色和字色（没有灰边）`, !stats.plain.other && !stats.plain.ghost && stats.plain.ink > 0, JSON.stringify(stats));
     if (dots) {
       check(`[dpr ${dpr}] 点阵：只有底色 / 没亮的点 / 字色三种颜色`, !stats.dotted.other && stats.dotted.ghost > 0 && stats.dotted.ink > 0, JSON.stringify(stats));
+      check(`[dpr ${dpr}] 点阵（1602 式）：字和字之间、行距里没有没亮的点`, stats.ghostInGap === 0, JSON.stringify(stats));
       check(`[dpr ${dpr}] 点阵：缝只去掉格子边上的墨点、不添墨`, stats.removed > 0 && stats.offGrid === 0 && stats.added === 0, JSON.stringify(stats));
       if (dpr === 2) await page.screenshot({ path: join(ROOT, "tmp", "pixel-smoke-dots-dpr2.png"), clip: { x: 0, y: 180, width: 390, height: 160 } });
     }

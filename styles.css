@@ -143,7 +143,14 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
 /* 点阵（液晶主题 + 像素档，倍数 ≥ 3）：整章铺一层格子——底下是没亮的点（--lcd-ghost），上面盖底色的缝（1 物理像素，落在每个字像素的右边和下边），
    亮着的字像素就被切成一个个小方块。格子原点 = 章的左上角（栏左边已对齐物理像素；标题和正文都是整行高），奇数行距时往下错半个字像素。 */
 :root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter {
-  position: relative; background-color: var(--lcd-ghost);
+  position: relative; isolation: isolate; background-color: var(--lcd-ghost);
+}
+/* 1602 式（0.2.35，user「1602是字和字之间没有像素的」）：没亮的点只在每个字的 5×8 里——每格第 6 列、每行上下的行距涂回底色；垫在字下面 */
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(to right, transparent 0 var(--px-glyph-w), var(--bg-0) var(--px-glyph-w) var(--px-cell)),
+    repeating-linear-gradient(to bottom, var(--bg-0) 0 var(--px-hl), transparent var(--px-hl) var(--px-hl-end), var(--bg-0) var(--px-hl-end) var(--px-lh));
 }
 :root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -151,6 +158,11 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
     repeating-linear-gradient(to right, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--bg-0) calc(var(--px-unit) - var(--px-line)) var(--px-unit)),
     repeating-linear-gradient(to bottom, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--bg-0) calc(var(--px-unit) - var(--px-line)) var(--px-unit));
   background-position: 0 var(--px-grid-y);
+}
+/* 边缘压暗（0.2.35，user「还有边缘压暗」）：液晶主题下阅读区四周往里变暗一点，像老液晶屏；盖在阅读区上、不随滚动走，什么字体都有 */
+:root[data-theme="lcd"] body[data-reading="1"]::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--z-page) + 1);
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(29, 42, 18, 0.22) 100%);
 }
 .reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0; border-bottom: 0; }
 .chapter-nav { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 8px; }

@@ -86,7 +86,14 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     // 点阵（液晶主题下才画，styles.css）：格子边上一条 1 物理像素的缝。行距是奇数行时，字在行里往下错半个字像素（行高平分上下）→ 网格跟着错。
     c.style.setProperty("--px-unit", `${px}px`);
     c.style.setProperty("--px-line", `${1 / dpr}px`);
+    const hl = Math.round((prefs.pixelGap * prefs.pixelScale) / 2) / dpr;   // 半个行距 = 字在行里往下错多少
     c.style.setProperty("--px-grid-y", `${(Math.round((prefs.pixelGap * prefs.pixelScale) / 2) % prefs.pixelScale) / dpr}px`);
+    // 1602 式：没亮的点只在每个字的 5×8 里，字和字之间那一列、行距那几行不画点
+    c.style.setProperty("--px-cell", `${cell}px`);
+    c.style.setProperty("--px-glyph-w", `${5 * px}px`);
+    c.style.setProperty("--px-lh", `${(8 + prefs.pixelGap) * px}px`);
+    c.style.setProperty("--px-hl", `${hl}px`);
+    c.style.setProperty("--px-hl-end", `${hl + 8 * px}px`);
     // ×2 时一条缝就占半个点，不画；像素比不是整数（Windows 125% / 150%）时浏览器画渐变不对齐物理像素、缝会糊，也不画（冒烟 1.25 实测）
     c.dataset.dots = prefs.pixelScale >= 3 && Number.isInteger(dpr) ? "1" : "";
   }
