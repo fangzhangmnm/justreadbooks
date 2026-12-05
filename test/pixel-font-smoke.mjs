@@ -76,21 +76,23 @@ try {
       const PAL = { bg: rgb(rs.getPropertyValue("--bg")), ghost: rgb(rs.getPropertyValue("--lcd-ghost")), ink: rgb(rs.getPropertyValue("--ink")) };
       const cls = (P, i) => { let best = "other", bd = 11; for (const [name, c] of Object.entries(PAL)) { const dd = Math.max(Math.abs(P.d[i] - c[0]), Math.abs(P.d[i + 1] - c[1]), Math.abs(P.d[i + 2] - c[2])); if (dd < bd) { bd = dd; best = name; } } return best; };   // 就近归类（暗点和底色本身只差 9/255）
       const rd = document.getElementById("reader"), gy = Math.round(parseFloat(getComputedStyle(rd).getPropertyValue("--px-grid-y")) * dpr);
-      const na = {}, nb = {}; let removed = 0, offGrid = 0, added = 0, ghostInGap = 0;
+      const na = {}, nb = {}; let removed = 0, offGrid = 0, added = 0, ghostInGap = 0, otherOffGrid = 0;
       const lhDev = Math.round(parseFloat(getComputedStyle(rd).getPropertyValue("--px-lh")) * dpr), hlDev = Math.round(parseFloat(getComputedStyle(rd).getPropertyValue("--px-hl")) * dpr);
       for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
         const i = (y * A.w + x) * 4, a = cls(A, i), b = cls(B, i);
         na[a] = (na[a] || 0) + 1; nb[b] = (nb[b] || 0) + 1;
         if (b === "ink" && a !== "ink") added++;
-        // 1602 式：字和字之间那一列（每格第 6 列）、行距那几行（每行 5×8 之外）不许有没亮的点
-        if (b === "ghost" && (x % (6 * k) >= 5 * k || (y % lhDev) < hlDev || (y % lhDev) >= hlDev + 8 * k)) ghostInGap++;
-        if (a === "ink" && b !== "ink") { removed++; if (x % k !== k - 1 && ((y - gy) % k + k) % k !== k - 1) offGrid++; }
+        const onGrid = x % k === k - 1 || ((y - gy) % k + k) % k === k - 1;
+        if (b === "other" && !onGrid) otherOffGrid++;   // 缝是子像素细线（1 物理像素 × 浓度），压在字上会出中间色——只许出在格缝上
+        // 1602 式：字和字之间那一列（每格第 6 列）、行距那几行（每行 5×8 之外）不许有没亮的点（格缝上的像素是半透明缝混出来的色，不算）
+        if (b === "ghost" && !onGrid && (x % (6 * k) >= 5 * k || (y % lhDev) < hlDev || (y % lhDev) >= hlDev + 8 * k)) ghostInGap++;
+        if (a === "ink" && b !== "ink") { removed++; if (!onGrid) offGrid++; }
       }
-      return { plain: na, dotted: nb, removed, offGrid, added, ghostInGap };
+      return { plain: na, dotted: nb, removed, offGrid, added, ghostInGap, otherOffGrid };
     }, [plain.toString("base64"), dotted.toString("base64"), g.scale, dpr]);
     check(`[dpr ${dpr}] 不带点阵：正文只有底色和字色（没有灰边）`, !stats.plain.other && !stats.plain.ghost && stats.plain.ink > 0, JSON.stringify(stats));
     if (dots) {
-      check(`[dpr ${dpr}] 点阵：只有底色 / 没亮的点 / 字色三种颜色`, !stats.dotted.other && stats.dotted.ghost > 0 && stats.dotted.ink > 0, JSON.stringify(stats));
+      check(`[dpr ${dpr}] 点阵：底色 / 没亮的点 / 字色三种颜色，中间色只在格缝上`, stats.otherOffGrid === 0 && stats.dotted.ghost > 0 && stats.dotted.ink > 0, JSON.stringify(stats));
       check(`[dpr ${dpr}] 点阵（1602 式）：字和字之间、行距里没有没亮的点`, stats.ghostInGap === 0, JSON.stringify(stats));
       check(`[dpr ${dpr}] 点阵：缝只去掉格子边上的墨点、不添墨`, stats.removed > 0 && stats.offGrid === 0 && stats.added === 0, JSON.stringify(stats));
       if (dpr === 2) await page.screenshot({ path: join(ROOT, "tmp", "pixel-smoke-dots-dpr2.png"), clip: { x: 0, y: 180, width: 390, height: 160 } });
@@ -106,6 +108,18 @@ try {
       await page.selectOption("#pixelGapSelect", "0"); await page.click("#pixelScaleUp"); await page.waitForTimeout(150);
       const g2 = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector("#reader .txt-body")); return { scale: window.__jrb.prefs().pixelScale, fs: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight), rowsHidden: document.getElementById("fontSizeRow").hidden && !document.getElementById("pixelScaleRow").hidden }; });
       check("[dpr 2] 倍数 +1、行距 0 → 字号行高跟着变；设置里换成倍数 / 行距两行", g2.scale === g.scale + 1 && Math.abs(g2.fs - 8 * g2.scale / 2) < 1e-3 && Math.abs(g2.lh - g2.fs) < 1e-3 && g2.rowsHidden, JSON.stringify(g2));
+      // 章标题按整格居中：标题字数和一行格数奇偶不同时，浏览器居中会错开半个字；改成左边空整数格
+      await page.evaluate(() => { document.getElementById("settingsView").hidden = true; });
+      await page.setInputFiles("#uploadInput", { name: "标题.txt", mimeType: "text/plain", buffer: Buffer.from("序\n第一章 开始\n嗯。\n第二章 气球飞走了\n嗯。\n第三章 完\n嗯。\n", "utf8") });
+      await page.waitForTimeout(600);
+      await page.evaluate(() => window.__jrb.openBook("标题.txt", { quiet: true }));
+      await page.waitForFunction(() => window.__jrb.book()?.name === "标题.txt" && window.__jrb.reader.chapters().length >= 3, null, { timeout: 10000 });
+      const offs = [];
+      for (const i of [0, 1]) {
+        await page.evaluate((i) => window.__jrb.reader.goTo(i), i); await page.waitForTimeout(150);
+        offs.push(await page.evaluate(() => { const h = document.querySelector("#reader .txt-chapter-title"), sec = document.querySelector("#reader .txt-chapter").getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(h); const cell = parseFloat(getComputedStyle(document.getElementById("reader")).getPropertyValue("--px-cell")); return { n: [...h.textContent].length, cols: Math.round(sec.width / cell), off: (r.getBoundingClientRect().left - sec.left) / cell }; }));
+      }
+      check("[dpr 2] 章标题落在整格上、大致居中", offs.length === 2 && new Set(offs.map((o) => o.n % 2)).size === 2 && offs.every((o) => Math.abs(o.off - Math.floor((o.cols - o.n) / 2)) < 1e-3), JSON.stringify(offs));
     }
     await ctx.close();
   }

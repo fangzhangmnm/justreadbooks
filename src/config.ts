@@ -48,6 +48,8 @@ export const FONT_SIZE_RANGE = { min: 14, max: 28 } as const;
  *  行距 = 两行之间空几行字像素（字体本身 8 像素一行、没有行距）。 */
 export const PIXEL_SCALE_RANGE = { min: 2, max: 12 } as const;
 export const PIXEL_GAPS = [0, 1, 2, 3, 4, 6] as const;
+/** 液晶点阵的缝占一个点距的几成（真 1602：点约 0.55 mm、缝约 0.05 mm ≈ 9%）。缝比 1 个物理像素细时，画 1 物理像素、按比例减淡浓度（看上去等于更细的线，位置照样对齐）。 */
+export const PIXEL_SEAM_RATIO = 0.1;
 export function defaultPixelScale(dpr: number): number { return Math.min(PIXEL_SCALE_RANGE.max, Math.max(PIXEL_SCALE_RANGE.min, Math.round((READER_DEFAULTS.fontSize * dpr) / 8))); }
 
 // ── 朗读（0.2.1；接缝 = src/read-aloud-host.ts）──

@@ -5,7 +5,7 @@
 //   · 偏好（字号/行高/字体/行宽档）经 CSS 变量作用在容器上；由 app 从 device-kv 读了传进来
 import type { Chapter, Anchor, LiveUpdate } from "../chapters/index.ts";
 import { resolveAnchor, clampFrac, diff as chapterDiff } from "../chapters/index.ts";
-import { READER_WIDTH_PX, READING_LINE_ANCHOR } from "../config.ts";
+import { READER_WIDTH_PX, READING_LINE_ANCHOR, PIXEL_SEAM_RATIO } from "../config.ts";
 
 /** pixelScale / pixelGap 只在像素档起作用（0.2.31）：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素。 */
 export interface ReaderPrefs { fontSize: number; lineHeight: number; fontFamily: "sans" | "serif" | "pixel"; widthTier: "novel" | "classic"; pixelScale: number; pixelGap: number }
@@ -85,7 +85,10 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     c.style.setProperty("--px-inner-ml", `${Math.max(0, ml)}px`);
     // 点阵（液晶主题下才画，styles.css）：格子边上一条 1 物理像素的缝。行距是奇数行时，字在行里往下错半个字像素（行高平分上下）→ 网格跟着错。
     c.style.setProperty("--px-unit", `${px}px`);
-    c.style.setProperty("--px-line", `${1 / dpr}px`);
+    // 缝：比例 × 倍数 = 几个物理像素；不到 1 个 → 画 1 个、浓度按比例减（子像素细线）；够 1 个以上 → 取整、实色
+    const seam = PIXEL_SEAM_RATIO * prefs.pixelScale;
+    c.style.setProperty("--px-line", `${Math.max(1, Math.round(seam)) / dpr}px`);
+    c.style.setProperty("--px-seam-alpha", `${Math.round(Math.min(1, seam) * 100)}%`);
     const hl = Math.round((prefs.pixelGap * prefs.pixelScale) / 2) / dpr;   // 半个行距 = 字在行里往下错多少
     c.style.setProperty("--px-grid-y", `${(Math.round((prefs.pixelGap * prefs.pixelScale) / 2) % prefs.pixelScale) / dpr}px`);
     // 1602 式：没亮的点只在每个字的 5×8 里，字和字之间那一列、行距那几行不画点
@@ -96,6 +99,16 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     c.style.setProperty("--px-hl-end", `${hl + 8 * px}px`);
     // ×2 时一条缝就占半个点，不画；像素比不是整数（Windows 125% / 150%）时浏览器画渐变不对齐物理像素、缝会糊，也不画（冒烟 1.25 实测）
     c.dataset.dots = prefs.pixelScale >= 3 && Number.isInteger(dpr) ? "1" : "";
+    alignPixelTitle(width / cell);
+  }
+  /** 像素档的章标题：整行居中时左右剩奇数格，标题会错开半个字、落在两个字格中间（点阵的缝从字中间穿过）。
+   *  改成左对齐 + 左边空 ⌊(一行几格 − 标题几个字) / 2⌋ 格；标题比一行长就从头排。每个字都是一格宽（等宽字体）。 */
+  function alignPixelTitle(cols?: number): void {
+    const h = c.querySelector<HTMLElement>(".txt-chapter-title"); if (!h) return;
+    if (!prefs || prefs.fontFamily !== "pixel") { h.style.removeProperty("--px-title-pad"); return; }
+    const n = [...(h.textContent ?? "")].length;
+    cols ??= Math.round(parseFloat(c.style.getPropertyValue("--px-inner-width")) / parseFloat(c.style.getPropertyValue("--px-cell")));
+    h.style.setProperty("--px-title-pad", String(n < cols ? Math.floor((cols - n) / 2) : 0));
   }
   let dprQuery: MediaQueryList | null = null;
   function watchDpr(): void {   // 换显示器 / 缩放页面 = 像素比变了，容器尺寸不一定变
@@ -155,6 +168,7 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     inner.appendChild(sec);
     inner.appendChild(nav("bottom"));
     c.appendChild(inner);
+    alignPixelTitle();
     // restore frac：一帧后再校准一次（字体晚加载高度会变）
     restoring = true;
     const yf = pendingFrac ?? 0; pendingFrac = null;

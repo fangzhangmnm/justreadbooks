@@ -155,8 +155,9 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
 :root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background-image:
-    repeating-linear-gradient(to right, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--bg-0) calc(var(--px-unit) - var(--px-line)) var(--px-unit)),
-    repeating-linear-gradient(to bottom, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--bg-0) calc(var(--px-unit) - var(--px-line)) var(--px-unit));
+    repeating-linear-gradient(to right, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--px-seam) calc(var(--px-unit) - var(--px-line)) var(--px-unit)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--px-seam) calc(var(--px-unit) - var(--px-line)) var(--px-unit));
+  --px-seam: color-mix(in srgb, var(--bg-0) var(--px-seam-alpha, 100%), transparent);   /* 子像素细线 = 1 物理像素 × 浓度 */
   background-position: 0 var(--px-grid-y);
 }
 /* 边缘压暗（0.2.35，user「还有边缘压暗」）：液晶主题下阅读区四周往里变暗一点，像老液晶屏；盖在阅读区上、不随滚动走，什么字体都有 */
@@ -164,7 +165,7 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--z-page) + 1);
   background: radial-gradient(ellipse at center, transparent 55%, rgba(29, 42, 18, 0.22) 100%);
 }
-.reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0; border-bottom: 0; }
+.reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0 0 0 calc(var(--px-title-pad, 0) * var(--px-cell)); border-bottom: 0; text-align: left; }   /* 居中按整格算（txt.ts alignPixelTitle），不让浏览器居中出半格 */
 .chapter-nav { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 8px; }
 .chapter-nav-bottom { margin: 32px 0 0; }
 .chapter-nav-button { flex: 0 0 auto; padding: 8px 14px; font-size: 13px; background: var(--bg-2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-family: inherit; white-space: nowrap; transition: background 120ms ease, color 120ms ease; }
