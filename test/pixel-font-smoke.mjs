@@ -120,6 +120,27 @@ try {
         offs.push(await page.evaluate(() => { const h = document.querySelector("#reader .txt-chapter-title"), sec = document.querySelector("#reader .txt-chapter").getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(h); const cell = parseFloat(getComputedStyle(document.getElementById("reader")).getPropertyValue("--px-cell")); return { n: [...h.textContent].length, cols: Math.round(sec.width / cell), off: (r.getBoundingClientRect().left - sec.left) / cell }; }));
       }
       check("[dpr 2] 章标题落在整格上、大致居中", offs.length === 2 && new Set(offs.map((o) => o.n % 2)).size === 2 && offs.every((o) => Math.abs(o.off - Math.floor((o.cols - o.n) / 2)) < 1e-3), JSON.stringify(offs));
+      // 长章节（几万像素高）：滚到深处，看得见的正文照样只有底色 / 字色；Chromium 才加合成层（iPad 上 WebKit 加了会撕裂，user 12-05 截图）
+      check("[dpr 2] Chromium 标了 data-gray-aa（只有它加合成层）", await page.evaluate(() => document.getElementById("reader").dataset.grayAa === "1"));
+      await page.setInputFiles("#uploadInput", { name: "长章.txt", mimeType: "text/plain", buffer: Buffer.from("长的一章\n" + "以利亚坐在溪边，乌鸦早晚给他叼来饼和肉，他喝溪里的水。ABC 123\n".repeat(3000), "utf8") });
+      await page.waitForTimeout(800);
+      await page.evaluate(() => window.__jrb.openBook("长章.txt", { quiet: true }));
+      await page.waitForFunction(() => window.__jrb.book()?.name === "长章.txt", null, { timeout: 10000 });
+      const tall = await page.evaluate(async () => { const rd = document.getElementById("reader"); rd.scrollTop = rd.scrollHeight * 0.7; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return rd.scrollHeight; });
+      await page.waitForTimeout(300);
+      const deep = {};
+      for (const on of [false, true]) {
+        await page.evaluate((on) => { document.getElementById("reader").dataset.dots = on ? "1" : ""; }, on); await page.waitForTimeout(150);
+        const shot = await page.screenshot({ clip: await page.evaluate(() => { const r = document.querySelector("#reader .txt-body").getBoundingClientRect(), v = document.getElementById("reader").getBoundingClientRect(); return { x: r.left, y: v.top + 40, width: r.width, height: v.height - 80 }; }) });
+        deep[on ? "dots" : "plain"] = await page.evaluate(async ([b64, k]) => {
+          const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode(); const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height; const g = cv.getContext("2d"); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data;
+          const rs = getComputedStyle(document.documentElement), rgb = (v) => { const n = parseInt(v.trim().slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+          const PAL = { bg: rgb(rs.getPropertyValue("--bg")), ghost: rgb(rs.getPropertyValue("--lcd-ghost")), ink: rgb(rs.getPropertyValue("--ink")) }, n = {};
+          for (let i = 0; i < d.length; i += 4) { let best = "other", bd = 11; for (const [nm, c] of Object.entries(PAL)) { const dd = Math.max(Math.abs(d[i] - c[0]), Math.abs(d[i + 1] - c[1]), Math.abs(d[i + 2] - c[2])); if (dd < bd) { bd = dd; best = nm; } } n[best] = (n[best] || 0) + 1; }
+          return n;
+        }, [shot.toString("base64"), g.scale + 1]);
+      }
+      check("[dpr 2] 长章节滚到深处：不带点阵只有底色和字色；带点阵有没亮的点", tall > 30000 && !deep.plain.other && !deep.plain.ghost && deep.plain.ink > 0 && deep.dots.ghost > 0 && deep.dots.ink > 0, JSON.stringify({ tall, deep }));
     }
     await ctx.close();
   }

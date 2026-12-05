@@ -138,8 +138,10 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
 .reader[data-font-family="pixel"] .txt-body, .reader[data-font-family="pixel"] .txt-chapter-title {
   font-family: var(--font-reading-pixel); letter-spacing: 0; font-weight: 400; font-style: normal; font-synthesis: none; font-kerning: none; font-variant-ligatures: none;
   text-spacing-trim: space-all; text-autospace: no-autospace; -webkit-font-smoothing: none; text-rendering: optimizeSpeed; word-break: break-all;
-  will-change: transform;   /* 自成合成层 → Chrome 改用灰度抗锯齿（Windows / Linux 的次像素抗锯齿会给对齐的边也涂上彩边） */
 }
+/* 自成合成层 → Chrome 改用灰度抗锯齿（Windows / Linux 的次像素抗锯齿会给对齐的边也涂上彩边）。只给 Chromium（txt.ts 按 navigator.userAgentData 标 data-gray-aa）：
+   0.2.31–0.2.36 对所有浏览器都加，iPad 上的 WebKit 把长章节的正文（连带格子两层）提成几万像素高的合成层，分块画时接缝处撕裂（user 12-05 截图）；苹果设备本来就不做次像素抗锯齿，用不着 */
+.reader[data-font-family="pixel"][data-gray-aa="1"] .txt-body { will-change: transform; }
 /* 点阵（液晶主题 + 像素档，倍数 ≥ 3）：整章铺一层格子——底下是没亮的点（--lcd-ghost），上面盖底色的缝（1 物理像素，落在每个字像素的右边和下边），
    亮着的字像素就被切成一个个小方块。格子原点 = 章的左上角（栏左边已对齐物理像素；标题和正文都是整行高），奇数行距时往下错半个字像素。 */
 :root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter {

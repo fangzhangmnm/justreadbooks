@@ -118,6 +118,8 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
   }
   function onDpr(): void { layoutPixel(); watchDpr(); }
   if (typeof ResizeObserver === "function") new ResizeObserver(() => layoutPixel()).observe(c);
+  // 只有 Chromium 内核会给像素字涂次像素彩边，也只有它需要靠合成层换灰度抗锯齿（styles.css data-gray-aa）；userAgentData 只有 Chromium 有
+  c.dataset.grayAa = typeof navigator !== "undefined" && "userAgentData" in navigator ? "1" : "";
   watchDpr();
 
   // ── 朗读：正文文本节点上的偏移 ⇄ 屏幕 ──
