@@ -121,6 +121,7 @@ try {
       }
       check("[dpr 2] 章标题落在整格上、大致居中", offs.length === 2 && new Set(offs.map((o) => o.n % 2)).size === 2 && offs.every((o) => Math.abs(o.off - Math.floor((o.cols - o.n) / 2)) < 1e-3), JSON.stringify(offs));
       // 长章节（几万像素高）：滚到深处，看得见的正文照样只有底色 / 字色；Chromium 才加合成层（iPad 上 WebKit 加了会撕裂，user 12-05 截图）
+      check("[dpr 2] 格子两层是小图块平铺（不是铺满整章的渐变：长章节在 iPad WebKit 上会走样）", await page.evaluate(() => { const sec = document.querySelector("#reader .txt-chapter"); return ["::before", "::after"].every((p) => { const st = getComputedStyle(sec, p); return st.backgroundSize !== "auto" && !st.backgroundSize.includes("%") && st.backgroundRepeat.includes("repeat"); }); }));
       check("[dpr 2] Chromium 标了 data-gray-aa（只有它加合成层）", await page.evaluate(() => document.getElementById("reader").dataset.grayAa === "1"));
       await page.setInputFiles("#uploadInput", { name: "长章.txt", mimeType: "text/plain", buffer: Buffer.from("长的一章\n" + "以利亚坐在溪边，乌鸦早晚给他叼来饼和肉，他喝溪里的水。ABC 123\n".repeat(3000), "utf8") });
       await page.waitForTimeout(800);

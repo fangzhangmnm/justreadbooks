@@ -150,15 +150,21 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
 /* 1602 式（0.2.35，user「1602是字和字之间没有像素的」）：没亮的点只在每个字的 5×8 里——每格第 6 列、每行上下的行距涂回底色；垫在字下面 */
 :root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  /* 小图块铺开，不用铺满整章的重复渐变：0.2.31–0.2.37 是后者，长章节（几万像素高、上万个周期）在 iPad 的 WebKit 上走样——缝大片消失、
+     个别地方变成整片底色盖住字（user 12-05 截图，「长到一定之后就会出」）。图块 = 「像素比」个字格 × 「像素比」行（整数个 CSS 像素，txt.ts 算），块里只有几个周期 */
   background-image:
     repeating-linear-gradient(to right, transparent 0 var(--px-glyph-w), var(--bg-0) var(--px-glyph-w) var(--px-cell)),
     repeating-linear-gradient(to bottom, var(--bg-0) 0 var(--px-hl), transparent var(--px-hl) var(--px-hl-end), var(--bg-0) var(--px-hl-end) var(--px-lh));
+  background-size: var(--px-tile-cw) var(--px-tile-lh);
+  background-repeat: repeat;
 }
 :root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image:
+  background-image:   /* 小图块铺开（同上）：图块 = 「像素比」× 「像素比」个字像素 */
     repeating-linear-gradient(to right, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--px-seam) calc(var(--px-unit) - var(--px-line)) var(--px-unit)),
     repeating-linear-gradient(to bottom, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--px-seam) calc(var(--px-unit) - var(--px-line)) var(--px-unit));
+  background-size: var(--px-tile-u) var(--px-tile-u);
+  background-repeat: repeat;
   --px-seam: color-mix(in srgb, var(--bg-0) var(--px-seam-alpha, 100%), transparent);   /* 子像素细线 = 1 物理像素 × 浓度 */
   background-position: 0 var(--px-grid-y);
 }

@@ -97,6 +97,11 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     c.style.setProperty("--px-lh", `${(8 + prefs.pixelGap) * px}px`);
     c.style.setProperty("--px-hl", `${hl}px`);
     c.style.setProperty("--px-hl-end", `${hl + 8 * px}px`);
+    // 格子图块的尺寸：一块装「像素比」个周期 → 正好是整数个 CSS 像素（Chrome 排版只取 1/64 像素，像素比 3 时一个点 7/3 像素写不准、越铺越偏）
+    const tiles = Math.max(1, Math.round(dpr));
+    c.style.setProperty("--px-tile-u", `${px * tiles}px`);
+    c.style.setProperty("--px-tile-cw", `${cell * tiles}px`);
+    c.style.setProperty("--px-tile-lh", `${(8 + prefs.pixelGap) * px * tiles}px`);
     // ×2 时一条缝就占半个点，不画；像素比不是整数（Windows 125% / 150%）时浏览器画渐变不对齐物理像素、缝会糊，也不画（冒烟 1.25 实测）
     c.dataset.dots = prefs.pixelScale >= 3 && Number.isInteger(dpr) ? "1" : "";
     alignPixelTitle(width / cell);
@@ -118,8 +123,10 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
   }
   function onDpr(): void { layoutPixel(); watchDpr(); }
   if (typeof ResizeObserver === "function") new ResizeObserver(() => layoutPixel()).observe(c);
-  // 只有 Chromium 内核会给像素字涂次像素彩边，也只有它需要靠合成层换灰度抗锯齿（styles.css data-gray-aa）；userAgentData 只有 Chromium 有
-  c.dataset.grayAa = typeof navigator !== "undefined" && "userAgentData" in navigator ? "1" : "";
+  // 只有 Chromium 内核会给像素字涂次像素彩边，也只有它需要靠合成层换灰度抗锯齿（styles.css data-gray-aa）；userAgentData 只有 Chromium 有。
+  // iPhone / iPad 上的浏览器（都是 WebKit，认 -webkit-touch-callout）一律不加：就算哪个壳补了 userAgentData，大合成层在 WebKit 上会撕裂
+  const ios = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("-webkit-touch-callout", "none");
+  c.dataset.grayAa = typeof navigator !== "undefined" && "userAgentData" in navigator && !ios ? "1" : "";
   watchDpr();
 
   // ── 朗读：正文文本节点上的偏移 ⇄ 屏幕 ──
