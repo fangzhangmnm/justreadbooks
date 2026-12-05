@@ -61,11 +61,11 @@
   --accent: #C8A24C; --accent-strong: #B08828; --accent-soft: rgba(200, 162, 76, 0.18); --danger: #C26F5A; --danger-soft: rgba(194, 111, 90, 0.18);
   --warn: #E2AD4E; --enc: #D9A542; --ok: #5CB96B; --info: #6FA0DA; --overlay: rgba(0, 0, 0, 0.55); --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
 }
-/* 液晶（0.2.31，user 12-05「做一个液晶主题」）：灰绿底、墨绿字，取字模台液晶屏的两个色（#E3E6DC / #1D2A12）；什么字体都能用 */
+/* 液晶（0.2.31，user 12-05「做一个液晶主题」；0.2.32 改色，user「颜色好像不对」）：取字模台液晶屏的两个色——黄绿底 #B9C98A、墨绿字 #1D2A12；什么字体都能用 */
 :root[data-theme="lcd"] {
-  --bg: #E3E6DC; --bg-soft: #D9DDD0; --void: #E3E6DC; --ink: #1D2A12; --ink-soft: #46523A; --quiet: #6A7560; --line: #C9CEBC; --line-strong: #BCC2AD;
-  --accent: #5E6E4C; --accent-strong: #46553A; --accent-soft: rgba(94, 110, 76, 0.16); --danger: #8E3A2A; --danger-soft: rgba(142, 58, 42, 0.12);
-  --warn: #8A6A1E; --enc: #8A6A1E; --ok: #2F6B34; --info: #3A5F86; --overlay: rgba(29, 42, 18, 0.45); --shadow: 0 6px 24px rgba(29, 42, 18, 0.14);
+  --bg: #B9C98A; --bg-soft: #ADBE7D; --void: #B9C98A; --ink: #1D2A12; --ink-soft: #3B4A2A; --quiet: #556540; --line: #A2B372; --line-strong: #96A866;
+  --accent: #46553A; --accent-strong: #33402A; --accent-soft: rgba(29, 42, 18, 0.12); --danger: #7E2E1E; --danger-soft: rgba(126, 46, 30, 0.14);
+  --warn: #6E5212; --enc: #6E5212; --ok: #24572A; --info: #2E4F72; --overlay: rgba(29, 42, 18, 0.45); --shadow: 0 6px 24px rgba(29, 42, 18, 0.18);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
