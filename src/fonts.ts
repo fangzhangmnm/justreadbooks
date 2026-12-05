@@ -29,3 +29,26 @@ export function loadSansFace(): Promise<FontFace | null> {
     } catch (e) { console.warn("[fonts] built-in font failed to load", e); return null; }
   })().then((face) => { if (!face) loading = null; return face; }));
 }
+
+// ── 像素档（0.2.31，2026-12-05 by Claude Opus 5.5；user 12-05「给justreadbooks加入这个字体」，公开内测、以后可更新或拿掉）──
+//   TinyChinese 暂行版（5×7 汉字、6×8 格子，WOFF2 约 56 KB）+ 缺字方框字体（0.6 KB：汉字区每个码位都是同一个方框，
+//   排在后面 → 没画的字显示方框、不被浏览器换成系统字体；user 12-05「显示方框」）。出处、哈希见 vendor/fonts/README.md。
+//   和黑体档一样：只有像素档才取，首帧之后才取，装进文档由 app.ts 记位置、装完对回去。
+/** 像素档 CSS family（styles.css `--font-reading-pixel` 的前两位）。 */
+export const PIXEL_FAMILY = "JRB Pixel";
+export const PIXEL_TOFU_FAMILY = "JRB Pixel Tofu";
+
+let pixelLoading: Promise<FontFace[] | null> | null = null;
+/** 取像素字体和缺字方框，解析成两个 FontFace（还没进文档）。拿不到 → null，下次调用再试。 */
+export function loadPixelFaces(): Promise<FontFace[] | null> {
+  return (pixelLoading ??= (async () => {
+    if (typeof FontFace === "undefined" || typeof document === "undefined") return null;
+    try {
+      const [a, b] = await Promise.all([fetch("./vendor/fonts/tinychinese.woff2"), fetch("./vendor/fonts/tinychinese-tofu.woff2")]);
+      if (!a.ok || !b.ok) return null;
+      const faces = [new FontFace(PIXEL_FAMILY, await a.arrayBuffer()), new FontFace(PIXEL_TOFU_FAMILY, await b.arrayBuffer())];
+      await Promise.all(faces.map((f) => f.load()));
+      return faces;
+    } catch (e) { console.warn("[fonts] pixel font failed to load", e); return null; }
+  })().then((faces) => { if (!faces) pixelLoading = null; return faces; }));
+}

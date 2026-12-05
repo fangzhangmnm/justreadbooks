@@ -1,9 +1,12 @@
 import type { Chapter, Anchor, LiveUpdate } from "../chapters/index.ts";
+/** pixelScale / pixelGap 只在像素档起作用（0.2.31）：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素。 */
 export interface ReaderPrefs {
     fontSize: number;
     lineHeight: number;
-    fontFamily: "sans" | "serif";
+    fontFamily: "sans" | "serif" | "pixel";
     widthTier: "novel" | "classic";
+    pixelScale: number;
+    pixelGap: number;
 }
 export interface TxtReaderDeps {
     container: HTMLElement;

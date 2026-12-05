@@ -7,7 +7,8 @@ import type { Chapter, Anchor, LiveUpdate } from "../chapters/index.ts";
 import { resolveAnchor, clampFrac, diff as chapterDiff } from "../chapters/index.ts";
 import { READER_WIDTH_PX, READING_LINE_ANCHOR } from "../config.ts";
 
-export interface ReaderPrefs { fontSize: number; lineHeight: number; fontFamily: "sans" | "serif"; widthTier: "novel" | "classic" }
+/** pixelScale / pixelGap 只在像素档起作用（0.2.31）：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素。 */
+export interface ReaderPrefs { fontSize: number; lineHeight: number; fontFamily: "sans" | "serif" | "pixel"; widthTier: "novel" | "classic"; pixelScale: number; pixelGap: number }
 export interface TxtReaderDeps {
   container: HTMLElement;
   onPosition: (a: Anchor) => void;
@@ -62,6 +63,36 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
 
   const titleOf = (i: number): string => { const ch = chapters[i]; if (!ch) return ""; if (ch.synthetic === "head") return d.text.head; if (ch.synthetic === "whole") return d.text.whole; return ch.title || d.text.chapterN(i + 1); };
   const maxScroll = () => Math.max(0, c.scrollHeight - c.clientHeight);
+
+  // ── 像素档的格子（0.2.31）：字像素要正好落在整数个物理像素上才清楚 ──
+  //   字号 = 8 × 倍数 / 设备像素比（CSS px）；行高 = (8 + 行距) 个字像素；正文栏宽 = 整数个 6 像素宽的格子；
+  //   正文栏左边按物理像素取整（居中算出来常是半个像素）。容器尺寸、像素比一变就重算。
+  let prefs: ReaderPrefs | null = null;
+  function layoutPixel(): void {
+    if (!prefs || prefs.fontFamily !== "pixel") return;
+    const dpr = window.devicePixelRatio || 1;
+    const px = prefs.pixelScale / dpr, cell = 6 * px;
+    const avail = Math.min(c.clientWidth - 28, READER_WIDTH_PX[prefs.widthTier]);
+    const width = Math.max(4, Math.floor(avail / cell)) * cell;
+    // 栏左边对齐到物理像素：Chrome 排版的位置只取 1/64 CSS px 的整数倍，像素比 1.25 时大多数物理像素位置写不出来 →
+    // 只对齐到「既是整物理像素、又是 1/64 的整数倍」的位置（1.25 = 每 5 个物理像素一个，2 = 每个都行）
+    let step = 1; while (step < 64 && Math.abs((step / dpr) * 64 - Math.round((step / dpr) * 64)) > 1e-6) step++;
+    const left = c.getBoundingClientRect().left + c.clientLeft;
+    const ml = (Math.round(((left + (c.clientWidth - width) / 2) * dpr) / step) * step) / dpr - left;
+    c.style.setProperty("--txt-font-size", `${8 * px}px`);
+    c.style.setProperty("--txt-line-height", String((8 + prefs.pixelGap) / 8));
+    c.style.setProperty("--px-inner-width", `${width}px`);
+    c.style.setProperty("--px-inner-ml", `${Math.max(0, ml)}px`);
+  }
+  let dprQuery: MediaQueryList | null = null;
+  function watchDpr(): void {   // 换显示器 / 缩放页面 = 像素比变了，容器尺寸不一定变
+    dprQuery?.removeEventListener("change", onDpr);
+    dprQuery = typeof matchMedia === "function" ? matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`) : null;
+    dprQuery?.addEventListener("change", onDpr);
+  }
+  function onDpr(): void { layoutPixel(); watchDpr(); }
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => layoutPixel()).observe(c);
+  watchDpr();
 
   // ── 朗读：正文文本节点上的偏移 ⇄ 屏幕 ──
   const bodyNode = (): Text | null => { const n = c.querySelector<HTMLElement>(".txt-body")?.firstChild; return n && n.nodeType === 3 ? (n as Text) : null; };
@@ -219,10 +250,12 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
       c.scrollTop = Math.max(0, anchor + N * lineHeight);
     },
     applyPrefs(p) {
+      prefs = p;
       c.style.setProperty("--txt-font-size", `${p.fontSize}px`);
       c.style.setProperty("--txt-line-height", String(p.lineHeight));
       c.style.setProperty("--txt-max-width", `${READER_WIDTH_PX[p.widthTier]}px`);
       c.dataset.fontFamily = p.fontFamily;
+      layoutPixel();
     },
     touched: () => touchedFlag,
     isLoaded: () => loaded,

@@ -1020,6 +1020,30 @@ export declare const S: {
         readonly zh: "宋体";
         readonly en: "Serif";
     };
+    readonly "settings.fontPixel": {
+        readonly zh: "像素（内测）";
+        readonly en: "Pixel (beta)";
+    };
+    readonly "settings.pixelFontNote": {
+        readonly zh: "像素字体是 TinyChinese 内测版：5×7 的汉字，还没画完，缺的字显示成方框；以后会更新，也可能拿掉。字号按整数倍放大，屏幕上的每个点都是清楚的方块。";
+        readonly en: "The pixel font is a TinyChinese beta: 5×7 Chinese glyphs, not finished yet, so missing characters show as boxes. It may change or be removed later. Sizes are whole-number multiples, so every dot on screen is a crisp square.";
+    };
+    readonly "settings.pixelScale": {
+        readonly zh: "字号（倍数）";
+        readonly en: "Size (multiple)";
+    };
+    readonly "settings.pixelScaleValue": {
+        readonly zh: "×{n}";
+        readonly en: "×{n}";
+    };
+    readonly "settings.pixelGap": {
+        readonly zh: "行距（像素）";
+        readonly en: "Line gap (pixels)";
+    };
+    readonly "settings.pixelFontCredit": {
+        readonly zh: "像素字体：TinyChinese 内测版，汉字由作者自己画；没画的字借 k6x8（© 門真なむ，littlelimit.net，可自由使用、修改、再发布）。";
+        readonly en: "Pixel font: TinyChinese beta, Chinese glyphs drawn by the author; others borrowed from k6x8 (© Kadoma Namu, littlelimit.net, free to use, modify and redistribute).";
+    };
     readonly "settings.width": {
         readonly zh: "行宽";
         readonly en: "Line width";
@@ -1059,6 +1083,10 @@ export declare const S: {
     readonly "settings.themeNight": {
         readonly zh: "黑金（夜）";
         readonly en: "Black gold (night)";
+    };
+    readonly "settings.themeLcd": {
+        readonly zh: "液晶";
+        readonly en: "LCD";
     };
     readonly "settings.lang": {
         readonly zh: "语言";

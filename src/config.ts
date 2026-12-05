@@ -41,9 +41,14 @@ export const COLLECTIONS = {
 } as const;
 
 /** 阅读偏好默认值（device-kv；设备属性不跟云）。行宽两档 = 轻小说式窄行（CLAUDE.md：16–22 字/行的节奏）与 paperback 宽行。 */
-export const READER_DEFAULTS = { fontSize: 19, lineHeight: 1.9, fontFamily: "sans" as "sans" | "serif", widthTier: "novel" as "novel" | "classic" };
+export const READER_DEFAULTS = { fontSize: 19, lineHeight: 1.9, fontFamily: "sans" as "sans" | "serif" | "pixel", widthTier: "novel" as "novel" | "classic", pixelScale: 0, pixelGap: 3 };
 export const READER_WIDTH_PX = { novel: 440, classic: 660 } as const;
 export const FONT_SIZE_RANGE = { min: 14, max: 28 } as const;
+/** 像素档（0.2.31）：字号 = 一个字像素占几个物理像素（整数倍才清楚）；pixelScale 0 = 没设过，按设备像素密度取最接近 19 号字的倍数。
+ *  行距 = 两行之间空几行字像素（字体本身 8 像素一行、没有行距）。 */
+export const PIXEL_SCALE_RANGE = { min: 2, max: 12 } as const;
+export const PIXEL_GAPS = [0, 1, 2, 3, 4, 6] as const;
+export function defaultPixelScale(dpr: number): number { return Math.min(PIXEL_SCALE_RANGE.max, Math.max(PIXEL_SCALE_RANGE.min, Math.round((READER_DEFAULTS.fontSize * dpr) / 8))); }
 
 // ── 朗读（0.2.1；接缝 = src/read-aloud-host.ts）──
 /** 语音包来源（家族模型仓；黄线区登记在 CLAUDE.md）。设置里可改成任何镜像——app 钉的是清单哈希不是网址。 */

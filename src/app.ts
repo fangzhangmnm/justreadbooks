@@ -1,7 +1,7 @@
 // 组合根：把 store 接缝 / 书架屏 / 阅读器 / 设置 / PWA 壳接成一个 app。created 2026-09-19 by Claude Fable 5.1
 // 这里只有接线与事件编排，没有业务规则（规则住各模块头注释）。计划 = ai-docs/20260919-modernization-plan.md。
 import { APP_VERSION } from "./version.ts";
-import { FOREGROUND_POLL_MS, READER_DEFAULTS, FONT_SIZE_RANGE, COLLECTIONS, WAKE_RECHECK_AFTER_MS } from "./config.ts";
+import { FOREGROUND_POLL_MS, READER_DEFAULTS, FONT_SIZE_RANGE, PIXEL_SCALE_RANGE, PIXEL_GAPS, defaultPixelScale, COLLECTIONS, WAKE_RECHECK_AFTER_MS } from "./config.ts";
 import { cloudOnline, createCloudWatch, isCloudOff, onCloudOffChange, rawOnline } from "./cloud-watch.ts";
 import { createOfflineBar } from "./offline-bar.ts";
 import { BOOK_SUFFIX } from "./identifiers.ts";
@@ -26,7 +26,7 @@ import { runFactoryReset } from "./factory-reset.ts";
 import { holdUntilSettled } from "./settle-hold.ts";
 import { setStoreQuietStatus } from "./store-ui.ts";
 import { deviceKvGet, deviceKvSet, deviceKvGetJson, deviceKvSetJson } from "./device-kv.ts";
-import { loadSansFace } from "./fonts.ts";
+import { loadSansFace, loadPixelFaces } from "./fonts.ts";
 import { initReadAloudHost, type ReadAloudHost } from "./read-aloud-host.ts";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -53,31 +53,35 @@ console.log("[jrb] build:", APP_VERSION);
 $("settingsBuild").textContent = APP_VERSION;
 
 // ── 主题 / 阅读偏好（device-kv，设备属性不跟云）──
-type Theme = "auto" | "day" | "night";
+type Theme = "auto" | "day" | "night" | "lcd";
 const KV_THEME = "theme", KV_PREFS = "reader-prefs", KV_LAST_OPEN = "last-open";
-function theme(): Theme { const v = deviceKvGet(KV_THEME); return v === "day" || v === "night" ? v : "auto"; }
+function theme(): Theme { const v = deviceKvGet(KV_THEME); return v === "day" || v === "night" || v === "lcd" ? v : "auto"; }
 function applyTheme(v: Theme): void { deviceKvSet(KV_THEME, v === "auto" ? null : v); document.documentElement.dataset.theme = v; }
 function readerPrefs(): ReaderPrefs {
   const p = deviceKvGetJson<Partial<ReaderPrefs>>(KV_PREFS, {});
   return {
     fontSize: Math.min(FONT_SIZE_RANGE.max, Math.max(FONT_SIZE_RANGE.min, Number(p.fontSize) || READER_DEFAULTS.fontSize)),
     lineHeight: Number(p.lineHeight) || READER_DEFAULTS.lineHeight,
-    fontFamily: p.fontFamily === "serif" ? "serif" : "sans",
+    fontFamily: p.fontFamily === "serif" || p.fontFamily === "pixel" ? p.fontFamily : "sans",
     widthTier: p.widthTier === "classic" ? "classic" : "novel",
+    pixelScale: Math.min(PIXEL_SCALE_RANGE.max, Math.max(PIXEL_SCALE_RANGE.min, Math.round(Number(p.pixelScale)) || defaultPixelScale(window.devicePixelRatio || 1))),
+    pixelGap: (PIXEL_GAPS as readonly number[]).includes(Number(p.pixelGap)) ? Number(p.pixelGap) : READER_DEFAULTS.pixelGap,
   };
 }
-function setReaderPrefs(patch: Partial<ReaderPrefs>): void { const next = { ...readerPrefs(), ...patch }; deviceKvSetJson(KV_PREFS, next); reader.applyPrefs(next); renderSettings(); if (patch.fontFamily === "sans") void ensureReadingFont(); }
-// ── 内置字体（0.2.0）：黑体档 = 家族公共字体（思源黑体全量）。首帧之后才取；宋体档不取。──
-let fontInstall: Promise<boolean> | null = null;
-/** 装内置黑体。装进文档那一下正文会重排（行高、折行都可能变）→ 先记下章内比例，装完按同一比例对回去，读到哪还在哪。 */
+function setReaderPrefs(patch: Partial<ReaderPrefs>): void { const next = { ...readerPrefs(), ...patch }; deviceKvSetJson(KV_PREFS, next); reader.applyPrefs(next); renderSettings(); if (patch.fontFamily) void ensureReadingFont(); }
+// ── 内置字体（0.2.0）：黑体档 = 家族公共字体（思源黑体全量）；像素档（0.2.31）= TinyChinese 暂行版 + 缺字方框。首帧之后才取；宋体档不取。──
+const fontInstall: { sans?: Promise<boolean>; pixel?: Promise<boolean> } = {};
+/** 装当前档的内置字体。装进文档那一下正文会重排（行高、折行都可能变）→ 先记下章内比例，装完按同一比例对回去，读到哪还在哪。 */
 function ensureReadingFont(): Promise<boolean> {
-  if (readerPrefs().fontFamily !== "sans") return Promise.resolve(false);
-  return (fontInstall ??= loadSansFace().then((face) => {
-    if (!face) { fontInstall = null; return false; }
+  const fam = readerPrefs().fontFamily;
+  if (fam === "serif") return Promise.resolve(false);
+  const load: Promise<FontFace[] | null> = fam === "sans" ? loadSansFace().then((f) => (f ? [f] : null)) : loadPixelFaces();
+  return (fontInstall[fam] ??= load.then((faces) => {
+    if (!faces) { delete fontInstall[fam]; return false; }
     const at = book ? reader.current() : null;
-    document.fonts.add(face);
+    for (const f of faces) document.fonts.add(f);
     if (at) reader.restore(at);
-    diagNote("font", "built-in sans installed");
+    diagNote("font", `built-in ${fam} installed`);
     return true;
   }));
 }
@@ -430,6 +434,14 @@ function renderSettings(): void {
   $("fontSizeValue").textContent = String(p.fontSize);
   $<HTMLSelectElement>("lineHeightSelect").value = String(p.lineHeight);
   $<HTMLSelectElement>("fontSelect").value = p.fontFamily;
+  // 像素档：字号换成倍数、行高换成行距（字像素行数）；别的档藏起这两行
+  const pixel = p.fontFamily === "pixel";
+  $("fontSizeRow").hidden = pixel; $("lineHeightRow").hidden = pixel;
+  $("pixelScaleRow").hidden = !pixel; $("pixelGapRow").hidden = !pixel; $("pixelFontNote").hidden = !pixel;
+  $("pixelScaleValue").textContent = t("settings.pixelScaleValue", { n: p.pixelScale });
+  const gs = $<HTMLSelectElement>("pixelGapSelect");
+  if (!gs.options.length) for (const g of PIXEL_GAPS) { const o = document.createElement("option"); o.value = String(g); o.textContent = String(g); gs.appendChild(o); }
+  gs.value = String(p.pixelGap);
   $<HTMLSelectElement>("widthSelect").value = p.widthTier;
   $<HTMLSelectElement>("themeSelect").value = theme();
   $<HTMLSelectElement>("shelfLayoutSelect").value = shelfLayout();
@@ -455,7 +467,10 @@ function renderSettings(): void {
 $("fontSizeDown").addEventListener("click", () => setReaderPrefs({ fontSize: Math.max(FONT_SIZE_RANGE.min, readerPrefs().fontSize - 1) }));
 $("fontSizeUp").addEventListener("click", () => setReaderPrefs({ fontSize: Math.min(FONT_SIZE_RANGE.max, readerPrefs().fontSize + 1) }));
 $<HTMLSelectElement>("lineHeightSelect").addEventListener("change", (e) => setReaderPrefs({ lineHeight: Number((e.target as HTMLSelectElement).value) }));
-$<HTMLSelectElement>("fontSelect").addEventListener("change", (e) => setReaderPrefs({ fontFamily: (e.target as HTMLSelectElement).value === "serif" ? "serif" : "sans" }));
+$<HTMLSelectElement>("fontSelect").addEventListener("change", (e) => { const v = (e.target as HTMLSelectElement).value; setReaderPrefs({ fontFamily: v === "serif" || v === "pixel" ? v : "sans" }); });
+$("pixelScaleDown").addEventListener("click", () => setReaderPrefs({ pixelScale: Math.max(PIXEL_SCALE_RANGE.min, readerPrefs().pixelScale - 1) }));
+$("pixelScaleUp").addEventListener("click", () => setReaderPrefs({ pixelScale: Math.min(PIXEL_SCALE_RANGE.max, readerPrefs().pixelScale + 1) }));
+$<HTMLSelectElement>("pixelGapSelect").addEventListener("change", (e) => setReaderPrefs({ pixelGap: Number((e.target as HTMLSelectElement).value) }));
 $<HTMLSelectElement>("widthSelect").addEventListener("change", (e) => setReaderPrefs({ widthTier: (e.target as HTMLSelectElement).value === "classic" ? "classic" : "novel" }));
 $<HTMLSelectElement>("themeSelect").addEventListener("change", (e) => applyTheme((e.target as HTMLSelectElement).value as Theme));
 $<HTMLSelectElement>("shelfLayoutSelect").addEventListener("change", (e) => galleryHost.setLayout((e.target as HTMLSelectElement).value === "cards" ? "cards" : "list"));
@@ -665,7 +680,7 @@ void boot();
   chaptersView,
   version: APP_VERSION, openBook: openBookByName, closeBook, reader, gallery: galleryHost, store: requireStore, book: () => book, prefs: readerPrefs, confirm: openConfirmSheet, choice: openChoiceSheet,
   readAloud,
-  /** smoke 探针：内置黑体装没装上（宋体档 / 取不到 = false）。 */
+  /** smoke 探针：当前档的内置字体装没装上（黑体 / 像素；宋体档 / 取不到 = false）。 */
   fontReady: () => ensureReadingFont(),
   /** smoke 探针：模拟「远端覆盖后新字节到手」——走与 refreshCurrentBook 完全相同的采纳路径（静默换底 / chip）。 */
   simulateFreshText: (text: string) => { if (!book) return false; const { chapters, chosen } = splitFor(book.name, text); adoptFreshBytes({ ...book, text, chapters, chosen, header: statusHeader(text) }); return true; },

@@ -24,3 +24,16 @@
 ## 许可证
 
 SIL OFL 1.1：可随软件再分发；不得单独售卖字体文件；随附版权行与许可证全文（`OFL.txt`）。设置 →「应用」栏有署名行。
+
+## 像素档：TinyChinese 内测版（0.2.31 起）
+
+> added 2026-12-05 by Claude Opus 5.5。user 12-05：「现在给justreadbooks加入这个字体」；公开范围「公开内测，就是以后允许更新或者拿掉」。
+
+| 文件 | 是什么 |
+|---|---|
+| `tinychinese.woff2` | TinyChinese 0.1.2 暂行版：6×8 格子、汉字 5×7。2833 字形（作者自己画的 1223 + k6x8 1610），3500 字表缺 892。sha256 `d2ec57c48fe0d3f8308732ca0b28bd492515e9ae1c5a323d72f4a1d6c0c94eac` |
+| `tinychinese-tofu.woff2` | 缺字方框：汉字、中文符号、全角区的每个码位都指向同一个 5×7 方框。排在后面，没画的字显示方框、不被浏览器换成系统字体（user 12-05「显示方框」）。sha256 `f8e138feaf855548f6d94c33fd37f626c42207e107fb57130b3f3b5a8df4bad2` |
+
+- **出处**：私有仓 `~/jupyter/20261204 Fonts and Glyphs/20261204 TinyChinese/`（commit `c90bf2a`），`scripts/build_font.py` 从字模台导出生成的 `dist/TinyChinese.woff2`、`dist/TinyChinese-Tofu.woff2`，逐字节拷过来。**换字体 = 那边重跑流程，再拷过来、改这里的哈希。**
+- **许可**：汉字字形是作者自己画的；其余字形取自 k6x8（© 門真なむ，littlelimit.net，原文「Unlimited permission is granted to use, copy, and distribute them, with or without modification, either commercially or noncommercially」）。设置 →「应用」栏有署名行。
+- **JRB 怎么用**：`src/fonts.ts loadPixelFaces()` 取两份、family = `JRB Pixel` / `JRB Pixel Tofu`；只有像素档才取，首帧之后才取。格子由 `src/reader/txt.ts layoutPixel()` 算。

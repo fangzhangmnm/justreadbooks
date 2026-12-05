@@ -34,8 +34,10 @@ export declare const COLLECTIONS: {
 export declare const READER_DEFAULTS: {
     fontSize: number;
     lineHeight: number;
-    fontFamily: "sans" | "serif";
+    fontFamily: "sans" | "serif" | "pixel";
     widthTier: "novel" | "classic";
+    pixelScale: number;
+    pixelGap: number;
 };
 export declare const READER_WIDTH_PX: {
     readonly novel: 440;
@@ -45,6 +47,14 @@ export declare const FONT_SIZE_RANGE: {
     readonly min: 14;
     readonly max: 28;
 };
+/** 像素档（0.2.31）：字号 = 一个字像素占几个物理像素（整数倍才清楚）；pixelScale 0 = 没设过，按设备像素密度取最接近 19 号字的倍数。
+ *  行距 = 两行之间空几行字像素（字体本身 8 像素一行、没有行距）。 */
+export declare const PIXEL_SCALE_RANGE: {
+    readonly min: 2;
+    readonly max: 12;
+};
+export declare const PIXEL_GAPS: readonly [0, 1, 2, 3, 4, 6];
+export declare function defaultPixelScale(dpr: number): number;
 /** 语音包来源（家族模型仓；黄线区登记在 CLAUDE.md）。设置里可改成任何镜像——app 钉的是清单哈希不是网址。 */
 export declare const READ_ALOUD_MODEL_SOURCE = "https://fangzhangmnm.github.io/pwa-models";
 /** 语速档（1 = 音色自己的正常速度）。 */

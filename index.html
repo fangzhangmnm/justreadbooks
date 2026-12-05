@@ -16,7 +16,7 @@
     <script>
       // 首帧前烤主题（device-kv 键 = src/device-kv.ts 前缀；auto 不写键）；bundle 加载前的兜底红条（Quest/iPad 无 devtools）。
       (function () {
-        try { var th = localStorage.getItem("justreadbooks-2f8a41c7b9d3e650:theme"); document.documentElement.dataset.theme = th === "day" || th === "night" ? th : "auto"; } catch (e) { document.documentElement.dataset.theme = "auto"; }
+        try { var th = localStorage.getItem("justreadbooks-2f8a41c7b9d3e650:theme"); document.documentElement.dataset.theme = th === "day" || th === "night" || th === "lcd" ? th : "auto"; } catch (e) { document.documentElement.dataset.theme = "auto"; }
         function show(text) {
           var bar = document.getElementById("errBanner");
           if (!bar) { bar = document.createElement("div"); bar.id = "errBanner"; bar.className = "err-banner"; bar.addEventListener("click", function () { bar.classList.add("hidden"); }); (document.body || document.documentElement).appendChild(bar); }
@@ -228,15 +228,18 @@
         <!-- 设置分栏（0.2.0，user 2026-10-01「设置能不能做成和wxhw一样分栏目展开的」）：原生 details，零 JS；只有第一栏默认开（同 WXHW） -->
         <details class="settings-section" id="secReading" open>
         <summary class="settings-section-title" data-i18n="settings.reading">阅读</summary>
-        <div class="setting-row"><span data-i18n="settings.fontSize">字号</span><span class="setting-ctl"><button class="auth-action" id="fontSizeDown" type="button" aria-label="−">−</button><span id="fontSizeValue" class="setting-value">19</span><button class="auth-action" id="fontSizeUp" type="button" aria-label="+">+</button></span></div>
-        <div class="setting-row"><span data-i18n="settings.lineHeight">行高</span><select id="lineHeightSelect"><option value="1.5">1.5</option><option value="1.7">1.7</option><option value="1.9">1.9</option><option value="2.1">2.1</option></select></div>
-        <div class="setting-row"><span data-i18n="settings.font">字体</span><select id="fontSelect"><option value="sans" data-i18n="settings.fontSans">黑体</option><option value="serif" data-i18n="settings.fontSerif">宋体</option></select></div>
+        <div class="setting-row" id="pixelScaleRow" hidden><span data-i18n="settings.pixelScale">字号（倍数）</span><span class="setting-ctl"><button class="auth-action" id="pixelScaleDown" type="button" aria-label="−">−</button><span id="pixelScaleValue" class="setting-value">×5</span><button class="auth-action" id="pixelScaleUp" type="button" aria-label="+">+</button></span></div>
+        <div class="setting-row" id="pixelGapRow" hidden><span data-i18n="settings.pixelGap">行距（像素）</span><select id="pixelGapSelect"></select></div>
+        <div class="setting-row" id="fontSizeRow"><span data-i18n="settings.fontSize">字号</span><span class="setting-ctl"><button class="auth-action" id="fontSizeDown" type="button" aria-label="−">−</button><span id="fontSizeValue" class="setting-value">19</span><button class="auth-action" id="fontSizeUp" type="button" aria-label="+">+</button></span></div>
+        <div class="setting-row" id="lineHeightRow"><span data-i18n="settings.lineHeight">行高</span><select id="lineHeightSelect"><option value="1.5">1.5</option><option value="1.7">1.7</option><option value="1.9">1.9</option><option value="2.1">2.1</option></select></div>
+        <div class="setting-row"><span data-i18n="settings.font">字体</span><select id="fontSelect"><option value="sans" data-i18n="settings.fontSans">黑体</option><option value="serif" data-i18n="settings.fontSerif">宋体</option><option value="pixel" data-i18n="settings.fontPixel">像素（内测）</option></select></div>
+        <div class="setting-note" id="pixelFontNote" hidden data-i18n="settings.pixelFontNote">像素字体是 TinyChinese 内测版：5×7 的汉字，还没画完，缺的字显示成方框；以后会更新，也可能拿掉。字号按整数倍放大，屏幕上的每个点都是清楚的方块。</div>
         <div class="setting-row"><span data-i18n="settings.width">行宽</span><select id="widthSelect"><option value="novel" data-i18n="settings.widthNovel">窄（轻小说）</option><option value="classic" data-i18n="settings.widthClassic">宽（纸书）</option></select></div>
         </details>
         <details class="settings-section" id="secLook">
         <summary class="settings-section-title" data-i18n="settings.look">界面</summary>
         <div class="setting-row"><span data-i18n="settings.shelfLayout">书架布局</span><select id="shelfLayoutSelect"><option value="list" data-i18n="settings.shelfList">列表（长书名整行）</option><option value="cards" data-i18n="settings.shelfCards">卡片</option></select></div>
-        <div class="setting-row"><span data-i18n="settings.theme">主题</span><select id="themeSelect"><option value="auto" data-i18n="settings.themeAuto">跟随系统</option><option value="day" data-i18n="settings.themeDay">象牙白金（日）</option><option value="night" data-i18n="settings.themeNight">黑金（夜）</option></select></div>
+        <div class="setting-row"><span data-i18n="settings.theme">主题</span><select id="themeSelect"><option value="auto" data-i18n="settings.themeAuto">跟随系统</option><option value="day" data-i18n="settings.themeDay">象牙白金（日）</option><option value="night" data-i18n="settings.themeNight">黑金（夜）</option><option value="lcd" data-i18n="settings.themeLcd">液晶</option></select></div>
         <div class="setting-row"><span data-i18n="settings.lang">语言</span><select id="langSelect"></select></div>
         </details>
         <details class="settings-section" id="secReadAloud">
@@ -268,6 +271,7 @@
         <div class="setting-row"><span data-i18n="settings.build">版本</span><span class="setting-value" id="settingsBuild"></span></div>
         <div class="setting-row"><button class="auth-action" id="checkUpdateButton" type="button" data-i18n="settings.checkUpdate">检查更新</button><button class="auth-action" id="forceUpdateButton" type="button" data-i18n="settings.forceUpdate">清缓存重启</button><button class="auth-action" id="diagButton" type="button" data-i18n="settings.diag">诊断日志</button><button class="auth-action" id="diagCopy" type="button" data-i18n="settings.diagCopy">复制</button></div>
         <pre id="diagLog" class="diag-log" hidden></pre>
+        <div class="setting-note" data-i18n="settings.pixelFontCredit">像素字体：TinyChinese 内测版，汉字由作者自己画；没画的字借 k6x8（© 門真なむ，littlelimit.net，可自由使用、修改、再发布）。</div>
         <div class="setting-note" data-i18n="settings.fontCredit">正文黑体：思源黑体（Noto Sans SC）© Adobe，SIL 开源字体许可 1.1，随 app 附许可证全文（vendor/fonts/OFL.txt）。</div>
         </details>
         <details class="settings-section" id="secDev">
@@ -349,6 +353,6 @@
       </div>
     </div>
 
-    <script type="module" src="./dist/jrb-da66c88f40f0.mjs"></script>
+    <script type="module" src="./dist/jrb-15176b5b3e58.mjs"></script>
   </body>
 </html>

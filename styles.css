@@ -49,6 +49,8 @@
   --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
   --font-reading-serif: "Source Han Serif SC", "Songti SC", "PingFang SC", "SimSun", "Noto Serif CJK SC", Georgia, serif;
   --font-reading-sans: "JRB Sans", "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 像素档（0.2.31）：TinyChinese + 缺字方框（汉字区没画的字落到方框，不落系统字体）；字体没到之前落等宽系统字体 */
+  --font-reading-pixel: "JRB Pixel", "JRB Pixel Tofu", ui-monospace, monospace;
 
   --top-floor: 4px; --bottom-floor: 14px; --sa-left: 0px; --sa-right: 0px;
 }
@@ -58,6 +60,12 @@
   --bg: #1C1B18; --bg-soft: #232220; --void: #121110; --ink: #EDE7D6; --ink-soft: #9A9176; --quiet: #75705F; --line: #2A2823; --line-strong: #33302A;
   --accent: #C8A24C; --accent-strong: #B08828; --accent-soft: rgba(200, 162, 76, 0.18); --danger: #C26F5A; --danger-soft: rgba(194, 111, 90, 0.18);
   --warn: #E2AD4E; --enc: #D9A542; --ok: #5CB96B; --info: #6FA0DA; --overlay: rgba(0, 0, 0, 0.55); --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+/* 液晶（0.2.31，user 12-05「做一个液晶主题」）：灰绿底、墨绿字，取字模台液晶屏的两个色（#E3E6DC / #1D2A12）；什么字体都能用 */
+:root[data-theme="lcd"] {
+  --bg: #E3E6DC; --bg-soft: #D9DDD0; --void: #E3E6DC; --ink: #1D2A12; --ink-soft: #46523A; --quiet: #6A7560; --line: #C9CEBC; --line-strong: #BCC2AD;
+  --accent: #5E6E4C; --accent-strong: #46553A; --accent-soft: rgba(94, 110, 76, 0.16); --danger: #8E3A2A; --danger-soft: rgba(142, 58, 42, 0.12);
+  --warn: #8A6A1E; --enc: #8A6A1E; --ok: #2F6B34; --info: #3A5F86; --overlay: rgba(29, 42, 18, 0.45); --shadow: 0 6px 24px rgba(29, 42, 18, 0.14);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
@@ -123,6 +131,15 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
 .txt-body { white-space: pre-wrap; word-break: break-word; font-size: var(--txt-font-size); line-height: var(--txt-line-height); color: var(--ink); letter-spacing: 0.02em; }
 .reader[data-font-family="serif"] .txt-body, .reader[data-font-family="serif"] .txt-chapter-title { font-family: var(--font-reading-serif); }
 .reader[data-font-family="sans"] .txt-body, .reader[data-font-family="sans"] .txt-chapter-title { font-family: var(--font-reading-sans); }
+/* 像素档（0.2.31）：格子由 txt.ts layoutPixel() 算（字号 / 行高 / 栏宽 / 栏左边都落在整数个物理像素上）。
+   这里把会让字偏离格子的东西都关掉：字间距、浏览器加粗 / 斜体、字距调整、标点挤压、中西文自动加空、抗锯齿（mac）。标题和正文同一个倍数、不加粗、不画底线。 */
+.reader[data-font-family="pixel"] .txt-inner { max-width: none; width: var(--px-inner-width); margin-left: var(--px-inner-ml); margin-right: 0; padding-left: 0; padding-right: 0; }
+.reader[data-font-family="pixel"] .txt-body, .reader[data-font-family="pixel"] .txt-chapter-title {
+  font-family: var(--font-reading-pixel); letter-spacing: 0; font-weight: 400; font-style: normal; font-synthesis: none; font-kerning: none; font-variant-ligatures: none;
+  text-spacing-trim: space-all; text-autospace: no-autospace; -webkit-font-smoothing: none; text-rendering: optimizeSpeed; word-break: break-all;
+  will-change: transform;   /* 自成合成层 → Chrome 改用灰度抗锯齿（Windows / Linux 的次像素抗锯齿会给对齐的边也涂上彩边） */
+}
+.reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0; border-bottom: 0; }
 .chapter-nav { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 8px; }
 .chapter-nav-bottom { margin: 32px 0 0; }
 .chapter-nav-button { flex: 0 0 auto; padding: 8px 14px; font-size: 13px; background: var(--bg-2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-family: inherit; white-space: nowrap; transition: background 120ms ease, color 120ms ease; }
