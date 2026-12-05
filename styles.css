@@ -66,6 +66,7 @@
   --bg: #B9C98A; --bg-soft: #ADBE7D; --void: #B9C98A; --ink: #1D2A12; --ink-soft: #3B4A2A; --quiet: #556540; --line: #A2B372; --line-strong: #96A866;
   --accent: #46553A; --accent-strong: #33402A; --accent-soft: rgba(29, 42, 18, 0.12); --danger: #7E2E1E; --danger-soft: rgba(126, 46, 30, 0.14);
   --warn: #6E5212; --enc: #6E5212; --ok: #24572A; --info: #2E4F72; --overlay: rgba(29, 42, 18, 0.45); --shadow: 0 6px 24px rgba(29, 42, 18, 0.18);
+  --lcd-ghost: #B0C080;   /* 点阵里没亮的点 */
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
@@ -138,6 +139,18 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
   font-family: var(--font-reading-pixel); letter-spacing: 0; font-weight: 400; font-style: normal; font-synthesis: none; font-kerning: none; font-variant-ligatures: none;
   text-spacing-trim: space-all; text-autospace: no-autospace; -webkit-font-smoothing: none; text-rendering: optimizeSpeed; word-break: break-all;
   will-change: transform;   /* 自成合成层 → Chrome 改用灰度抗锯齿（Windows / Linux 的次像素抗锯齿会给对齐的边也涂上彩边） */
+}
+/* 点阵（液晶主题 + 像素档，倍数 ≥ 3）：整章铺一层格子——底下是没亮的点（--lcd-ghost），上面盖底色的缝（1 物理像素，落在每个字像素的右边和下边），
+   亮着的字像素就被切成一个个小方块。格子原点 = 章的左上角（栏左边已对齐物理像素；标题和正文都是整行高），奇数行距时往下错半个字像素。 */
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter {
+  position: relative; background-color: var(--lcd-ghost);
+}
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(to right, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--bg-0) calc(var(--px-unit) - var(--px-line)) var(--px-unit)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--bg-0) calc(var(--px-unit) - var(--px-line)) var(--px-unit));
+  background-position: 0 var(--px-grid-y);
 }
 .reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0; border-bottom: 0; }
 .chapter-nav { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 8px; }

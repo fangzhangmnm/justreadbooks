@@ -83,6 +83,12 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     c.style.setProperty("--txt-line-height", String((8 + prefs.pixelGap) / 8));
     c.style.setProperty("--px-inner-width", `${width}px`);
     c.style.setProperty("--px-inner-ml", `${Math.max(0, ml)}px`);
+    // 点阵（液晶主题下才画，styles.css）：格子边上一条 1 物理像素的缝。行距是奇数行时，字在行里往下错半个字像素（行高平分上下）→ 网格跟着错。
+    c.style.setProperty("--px-unit", `${px}px`);
+    c.style.setProperty("--px-line", `${1 / dpr}px`);
+    c.style.setProperty("--px-grid-y", `${(Math.round((prefs.pixelGap * prefs.pixelScale) / 2) % prefs.pixelScale) / dpr}px`);
+    // ×2 时一条缝就占半个点，不画；像素比不是整数（Windows 125% / 150%）时浏览器画渐变不对齐物理像素、缝会糊，也不画（冒烟 1.25 实测）
+    c.dataset.dots = prefs.pixelScale >= 3 && Number.isInteger(dpr) ? "1" : "";
   }
   let dprQuery: MediaQueryList | null = null;
   function watchDpr(): void {   // 换显示器 / 缩放页面 = 像素比变了，容器尺寸不一定变

@@ -33,7 +33,7 @@ async function bodyShot(page) {
 }
 
 try {
-  for (const dpr of [2, 1.25, 1]) {
+  for (const dpr of [2, 3, 1.25, 1.5, 1]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: dpr });
     await ctx.addInitScript(([kv]) => { localStorage.setItem(kv + "reader-prefs", JSON.stringify({ fontFamily: "pixel", pixelGap: 3 })); localStorage.setItem(kv + "theme", "lcd"); }, [KV]);
     const page = await ctx.newPage();
@@ -56,15 +56,37 @@ try {
     check(`[dpr ${dpr}] 行高 = (8 + 3) 个字像素`, Math.abs(g.lh - 11 * unit) < 1e-3, JSON.stringify(g));
     check(`[dpr ${dpr}] 栏宽 = 整数个格子`, Math.abs(g.width / (6 * unit) - Math.round(g.width / (6 * unit))) < 1e-3, JSON.stringify(g));
     check(`[dpr ${dpr}] 栏左边落在整数个物理像素上`, Math.abs(g.left * dpr - Math.round(g.left * dpr)) < 1e-3, JSON.stringify(g));
-    const png = await bodyShot(page);
-    const stats = await page.evaluate(async (b64) => {
-      const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
-      const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height; const g2 = cv.getContext("2d"); g2.drawImage(img, 0, 0);
-      const d = g2.getImageData(0, 0, cv.width, cv.height).data, set = new Map();
-      for (let i = 0; i < d.length; i += 4) { const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; set.set(k, (set.get(k) || 0) + 1); }
-      return { n: set.size, top: [...set.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => "#" + k.toString(16).padStart(6, "0") + ":" + v) };
-    }, png.toString("base64"));
-    check(`[dpr ${dpr}] 正文只有底色和字色两种颜色（没有灰边）`, stats.n === 2, JSON.stringify(stats));
+    // 先关掉点阵截一张（只许底色和字色两种），再开点阵截一张（只许底色 / 没亮的点 / 字色三种；被缝去掉的墨点全在格子边上）
+    const dots = await page.evaluate(() => document.getElementById("reader").dataset.dots === "1");
+    check(`[dpr ${dpr}] 点阵：倍数 ≥ 3、像素比是整数才画`, dots === (g.scale >= 3 && Number.isInteger(dpr)), `scale=${g.scale} dots=${dots}`);
+    await page.evaluate(() => { document.getElementById("reader").dataset.dots = ""; });
+    const plain = await bodyShot(page);
+    await page.evaluate((on) => { document.getElementById("reader").dataset.dots = on ? "1" : ""; }, dots);
+    const dotted = await bodyShot(page);
+    // 每个像素按「离底色 / 没亮的点 / 字色差多少」归类：就近归到最像的那一色、最近的也差 10/255 以内才算（像素比 3、1.5 时字号是无限小数，
+    // 边上一圈覆盖率 99.9%，差 1% 左右，肉眼看不出）；差得更多 = 糊了（other）。
+    const stats = await page.evaluate(async ([a64, b64, k, dpr]) => {
+      async function pix(b) { const img = new Image(); img.src = "data:image/png;base64," + b; await img.decode(); const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height; const g2 = cv.getContext("2d"); g2.drawImage(img, 0, 0); return { w: cv.width, h: cv.height, d: g2.getImageData(0, 0, cv.width, cv.height).data }; }
+      const A = await pix(a64), B = await pix(b64);
+      const rs = getComputedStyle(document.documentElement), rgb = (v) => { const m = v.trim().match(/^#([0-9a-f]{6})$/i); const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+      const PAL = { bg: rgb(rs.getPropertyValue("--bg")), ghost: rgb(rs.getPropertyValue("--lcd-ghost")), ink: rgb(rs.getPropertyValue("--ink")) };
+      const cls = (P, i) => { let best = "other", bd = 11; for (const [name, c] of Object.entries(PAL)) { const dd = Math.max(Math.abs(P.d[i] - c[0]), Math.abs(P.d[i + 1] - c[1]), Math.abs(P.d[i + 2] - c[2])); if (dd < bd) { bd = dd; best = name; } } return best; };   // 就近归类（暗点和底色本身只差 9/255）
+      const rd = document.getElementById("reader"), gy = Math.round(parseFloat(getComputedStyle(rd).getPropertyValue("--px-grid-y")) * dpr);
+      const na = {}, nb = {}; let removed = 0, offGrid = 0, added = 0;
+      for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
+        const i = (y * A.w + x) * 4, a = cls(A, i), b = cls(B, i);
+        na[a] = (na[a] || 0) + 1; nb[b] = (nb[b] || 0) + 1;
+        if (b === "ink" && a !== "ink") added++;
+        if (a === "ink" && b !== "ink") { removed++; if (x % k !== k - 1 && ((y - gy) % k + k) % k !== k - 1) offGrid++; }
+      }
+      return { plain: na, dotted: nb, removed, offGrid, added };
+    }, [plain.toString("base64"), dotted.toString("base64"), g.scale, dpr]);
+    check(`[dpr ${dpr}] 不带点阵：正文只有底色和字色（没有灰边）`, !stats.plain.other && !stats.plain.ghost && stats.plain.ink > 0, JSON.stringify(stats));
+    if (dots) {
+      check(`[dpr ${dpr}] 点阵：只有底色 / 没亮的点 / 字色三种颜色`, !stats.dotted.other && stats.dotted.ghost > 0 && stats.dotted.ink > 0, JSON.stringify(stats));
+      check(`[dpr ${dpr}] 点阵：缝只去掉格子边上的墨点、不添墨`, stats.removed > 0 && stats.offGrid === 0 && stats.added === 0, JSON.stringify(stats));
+      if (dpr === 2) await page.screenshot({ path: join(ROOT, "tmp", "pixel-smoke-dots-dpr2.png"), clip: { x: 0, y: 180, width: 390, height: 160 } });
+    }
     // 缺字：「暂」不在 TinyChinese 里 → 落在缺字方框字体上（看它用的是哪个字体：测宽度 = 一格；系统字体通常不是 6 个字像素宽）
     const tofu = await page.evaluate(() => { const cv = document.createElement("canvas").getContext("2d"); const body = document.querySelector("#reader .txt-body"); cv.font = getComputedStyle(body).font; return { w: cv.measureText("暂").width, cell: cv.measureText("一").width, viaTofu: document.fonts.check(`8px "JRB Pixel Tofu"`, "暂"), inMain: document.fonts.check(`8px "JRB Pixel"`, "暂") }; });
     check(`[dpr ${dpr}] 缺的字（暂）走缺字方框，宽一格`, tofu.viaTofu && tofu.w === tofu.cell, JSON.stringify(tofu));
