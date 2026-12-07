@@ -31,9 +31,9 @@ SIL OFL 1.1：可随软件再分发；不得单独售卖字体文件；随附版
 
 | 文件 | 是什么 |
 |---|---|
-| `tinychinese.woff2` | TinyChinese 0.1.3 暂行版：6×8 格子、汉字 5×7。3318 字形（作者自己画的 2389 + k6x8 929），3500 字表缺 583。sha256 `2c362afcc4e10f5e01abb05c1a3041d060b87840cfa63d63494ae76116babc46` |
-| `tinychinese-tofu.woff2` | 缺字方框：汉字、中文符号、全角区的每个码位都指向同一个 5×7 方框。排在后面，没画的字显示方框、不被浏览器换成系统字体（user 12-05「显示方框」）。sha256 `096f5dae8a5c7ea895f1cf1314a206fb1c655e2089d930a84e9f089f275bdda9` |
+| `tinychinese.woff2` | TinyChinese 0.1.4 暂行版：6×8 格子、汉字 5×7。3513 字形（作者自己画的 2754 + k6x8 759），3500 字表缺 410。sha256 `33e3ec8a139c832161eb2ab7f4d949d8133eecb7a25f674ea0b3eab8f56da444` |
+| `tinychinese-tofu.woff2` | 缺字方框：汉字、中文符号、全角区的每个码位都指向同一个 5×7 方框。排在后面，没画的字显示方框、不被浏览器换成系统字体（user 12-05「显示方框」）。sha256 `fe1f3da1c7015faecbee18725d555bdaca6f8fabf135439761e0c28cfdaa4328` |
 
-- **出处**：私有仓 `~/jupyter/20261204 Fonts and Glyphs/20261204 TinyChinese/`（commit `ce1b9cb`，v0.2.39 起；v0.2.31–0.2.38 是 0.1.2 / `c90bf2a`），`scripts/build_font.py` 从字模台导出生成的 `dist/TinyChinese.woff2`、`dist/TinyChinese-Tofu.woff2`，逐字节拷过来。**换字体 = 那边重跑流程，再拷过来、改这里的哈希。**
+- **出处**：私有仓 `~/jupyter/20261204 Fonts and Glyphs/20261204 TinyChinese/`（commit `3ea5165`，v0.2.40 起；v0.2.39 是 0.1.3 / `ce1b9cb`，v0.2.31–0.2.38 是 0.1.2 / `c90bf2a`），`scripts/build_font.py` 从字模台导出生成的 `dist/TinyChinese.woff2`、`dist/TinyChinese-Tofu.woff2`，逐字节拷过来。**换字体 = 那边重跑流程，再拷过来、改这里的哈希。**
 - **许可**：汉字字形是作者自己画的；其余字形取自 k6x8（© 門真なむ，littlelimit.net，原文「Unlimited permission is granted to use, copy, and distribute them, with or without modification, either commercially or noncommercially」）。设置 →「应用」栏有署名行。
 - **JRB 怎么用**：`src/fonts.ts loadPixelFaces()` 取两份、family = `JRB Pixel` / `JRB Pixel Tofu`；只有像素档才取，首帧之后才取。格子由 `src/reader/txt.ts layoutPixel()` 算。
