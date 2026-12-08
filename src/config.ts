@@ -41,7 +41,9 @@ export const COLLECTIONS = {
 } as const;
 
 /** 阅读偏好默认值（device-kv；设备属性不跟云）。行宽两档 = 轻小说式窄行（CLAUDE.md：16–22 字/行的节奏）与 paperback 宽行。 */
-export const READER_DEFAULTS = { fontSize: 19, lineHeight: 1.9, fontFamily: "sans" as "sans" | "serif" | "pixel", widthTier: "novel" as "novel" | "classic", pixelScale: 0, pixelGap: 3, pixelWidth: 3 as 3 | 5 };
+export const READER_DEFAULTS = { fontSize: 19, lineHeight: 1.9, fontFamily: "sans" as "sans" | "serif" | "pixel", widthTier: "novel" as "novel" | "classic", pixelScale: 0, pixelGap: 3, pixelWidth: 3 as 3 | 5, pager: 0 };
+/** BP 机模式能选几行（0.2.43；0 = 关）。 */
+export const PAGER_ROWS = [2, 3, 4] as const;
 export const READER_WIDTH_PX = { novel: 440, classic: 660 } as const;
 export const FONT_SIZE_RANGE = { min: 14, max: 28 } as const;
 /** 像素档（0.2.31）：字号 = 一个字像素占几个物理像素（整数倍才清楚）；pixelScale 0 = 没设过，按设备像素密度取最接近 19 号字的倍数。

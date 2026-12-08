@@ -1,7 +1,7 @@
 // 组合根：把 store 接缝 / 书架屏 / 阅读器 / 设置 / PWA 壳接成一个 app。created 2026-09-19 by Claude Fable 5.1
 // 这里只有接线与事件编排，没有业务规则（规则住各模块头注释）。计划 = ai-docs/20260919-modernization-plan.md。
 import { APP_VERSION } from "./version.ts";
-import { FOREGROUND_POLL_MS, READER_DEFAULTS, FONT_SIZE_RANGE, PIXEL_SCALE_RANGE, PIXEL_GAPS, defaultPixelScale, COLLECTIONS, WAKE_RECHECK_AFTER_MS } from "./config.ts";
+import { FOREGROUND_POLL_MS, READER_DEFAULTS, FONT_SIZE_RANGE, PIXEL_SCALE_RANGE, PIXEL_GAPS, PAGER_ROWS, defaultPixelScale, COLLECTIONS, WAKE_RECHECK_AFTER_MS } from "./config.ts";
 import { cloudOnline, createCloudWatch, isCloudOff, onCloudOffChange, rawOnline } from "./cloud-watch.ts";
 import { createOfflineBar } from "./offline-bar.ts";
 import { BOOK_SUFFIX } from "./identifiers.ts";
@@ -67,6 +67,7 @@ function readerPrefs(): ReaderPrefs {
     pixelScale: Math.min(PIXEL_SCALE_RANGE.max, Math.max(PIXEL_SCALE_RANGE.min, Math.round(Number(p.pixelScale)) || defaultPixelScale(window.devicePixelRatio || 1))),
     pixelGap: (PIXEL_GAPS as readonly number[]).includes(Number(p.pixelGap)) ? Number(p.pixelGap) : READER_DEFAULTS.pixelGap,
     pixelWidth: Number(p.pixelWidth) === 5 ? 5 : Number(p.pixelWidth) === 3 ? 3 : READER_DEFAULTS.pixelWidth,
+    pager: (PAGER_ROWS as readonly number[]).includes(Number(p.pager)) ? Number(p.pager) : READER_DEFAULTS.pager,
   };
 }
 function setReaderPrefs(patch: Partial<ReaderPrefs>): void { const next = { ...readerPrefs(), ...patch }; deviceKvSetJson(KV_PREFS, next); reader.applyPrefs(next); renderSettings(); if (patch.fontFamily || patch.pixelWidth) void ensureReadingFont(); }
@@ -119,6 +120,7 @@ function setReadingMode(on: boolean): void { if (on) document.body.dataset.readi
     if ((e.target as HTMLElement | null)?.closest("button, a, input, select, textarea")) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || performance.now() - d.t > 350 || Math.abs(readerEl.scrollTop - d.scroll) > 2) return;   // 拖 / 长按 / 滚动都不算轻点
     if (readAloud?.active()) { if (!readAloud.tapAt(e.clientX, e.clientY)) setChrome(!chromeShown()); return; }   // 朗读态：点在字上 = 读这一句；点在没有字的地方 = 叫 / 收菜单（不分左右；user 2026-10-02）
+    if (reader.pagerRows()) { if (reader.pagerHit(e.clientX, e.clientY)) reader.pageStep(1); else setChrome(!chromeShown()); return; }   // BP 机：点屏 = 下一屏，点外框 = 叫 / 收菜单
     const r = readerEl.getBoundingClientRect();
     const fx = (e.clientX - r.left) / Math.max(1, r.width);
     if (fx < 1 / 3 || fx > 2 / 3) return;   // 左右 1/3：什么都不做（不翻章，章尾章首有按钮）
@@ -131,12 +133,12 @@ function setReadingMode(on: boolean): void { if (on) document.body.dataset.readi
   let pull: { y: number } | null = null;
   readerEl.addEventListener("touchstart", (e) => { pull = readerEl.scrollTop <= 0 && e.touches.length === 1 ? { y: e.touches[0]!.clientY } : null; }, { passive: true });
   readerEl.addEventListener("touchmove", (e) => {
-    if (!pull || !book || chromeShown()) return;
+    if (!pull || !book || chromeShown() || reader.pagerRows()) return;
     if (readerEl.scrollTop > 0) { pull = null; return; }
     if ((e.touches[0]?.clientY ?? pull.y) - pull.y > PULL_PX) { pull = null; setChrome(true); }
   }, { passive: true });
   readerEl.addEventListener("touchend", () => { pull = null; }, { passive: true });
-  readerEl.addEventListener("wheel", (e) => { if (book && !chromeShown() && readerEl.scrollTop <= 0 && e.deltaY < 0) setChrome(true); }, { passive: true });
+  readerEl.addEventListener("wheel", (e) => { if (book && !chromeShown() && !reader.pagerRows() && readerEl.scrollTop <= 0 && e.deltaY < 0) setChrome(true); }, { passive: true });
 }
 function renderTopbar(): void {
   setReadingMode(!!book);
@@ -438,7 +440,8 @@ function renderSettings(): void {
   // 像素档：字号换成倍数、行高换成行距（字像素行数）；别的档藏起这两行
   const pixel = p.fontFamily === "pixel";
   $("fontSizeRow").hidden = pixel; $("lineHeightRow").hidden = pixel;
-  $("pixelScaleRow").hidden = !pixel; $("pixelGapRow").hidden = !pixel; $("pixelWidthRow").hidden = !pixel; $("pixelFontNote").hidden = !pixel;
+  $("pixelScaleRow").hidden = !pixel; $("pixelGapRow").hidden = !pixel; $("pixelWidthRow").hidden = !pixel; $("pagerRow").hidden = !pixel; $("pixelFontNote").hidden = !pixel;
+  $<HTMLSelectElement>("pagerSelect").value = String(p.pager);
   $<HTMLSelectElement>("pixelWidthSelect").value = String(p.pixelWidth);
   $("pixelScaleValue").textContent = t("settings.pixelScaleValue", { n: p.pixelScale });
   const gs = $<HTMLSelectElement>("pixelGapSelect");
@@ -473,6 +476,7 @@ $<HTMLSelectElement>("fontSelect").addEventListener("change", (e) => { const v =
 $("pixelScaleDown").addEventListener("click", () => setReaderPrefs({ pixelScale: Math.max(PIXEL_SCALE_RANGE.min, readerPrefs().pixelScale - 1) }));
 $("pixelScaleUp").addEventListener("click", () => setReaderPrefs({ pixelScale: Math.min(PIXEL_SCALE_RANGE.max, readerPrefs().pixelScale + 1) }));
 $<HTMLSelectElement>("pixelGapSelect").addEventListener("change", (e) => setReaderPrefs({ pixelGap: Number((e.target as HTMLSelectElement).value) }));
+$<HTMLSelectElement>("pagerSelect").addEventListener("change", (e) => setReaderPrefs({ pager: Number((e.target as HTMLSelectElement).value) || 0 }));
 $<HTMLSelectElement>("pixelWidthSelect").addEventListener("change", (e) => setReaderPrefs({ pixelWidth: (e.target as HTMLSelectElement).value === "5" ? 5 : 3 }));
 $<HTMLSelectElement>("widthSelect").addEventListener("change", (e) => setReaderPrefs({ widthTier: (e.target as HTMLSelectElement).value === "classic" ? "classic" : "novel" }));
 $<HTMLSelectElement>("themeSelect").addEventListener("change", (e) => applyTheme((e.target as HTMLSelectElement).value as Theme));

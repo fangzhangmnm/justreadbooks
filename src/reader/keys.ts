@@ -1,5 +1,5 @@
 // 键盘 + 手柄（v1 app.js 移植）：阅读区可见且没有输入框聚焦时响应。created 2026-09-19 by Claude Fable 5.1
-//   键盘：←/[ 上一章 · →/] 下一章 · Space/PageDown 翻屏（到底翻章）· Shift+Space/PageUp 上翻 · B 书架 · O 目录 · S 设置 · Esc 关面板
+//   键盘：←/[ 上一章 · →/] 下一章 · Space/PageDown 翻屏（到底翻章）· BP 机模式下 ↑/↓ 也翻屏· Shift+Space/PageUp 上翻 · B 书架 · O 目录 · S 设置 · Esc 关面板
 //   手柄（standard mapping；Quest 场景）：D-pad ↑↓(12/13) 4 行量化 · ←→(14/15) 上/下一章 · Select(8) 目录 · Start(9)/Home(16) 书架。边沿触发不连发。
 import type { TxtReader } from "./txt.ts";
 
@@ -35,6 +35,8 @@ export function initKeys(d: KeysDeps): void {
       case "ArrowLeft": case "[": e.preventDefault(); r.prev(); break;
       case "ArrowRight": case "]": e.preventDefault(); r.next(); break;
       case "PageDown": e.preventDefault(); r.pageStep(1); break;
+      case "ArrowDown": if (r.pagerRows()) { e.preventDefault(); r.pageStep(1); } break;   // BP 机模式：↑↓ 翻一屏（平时交给浏览器滚）
+      case "ArrowUp": if (r.pagerRows()) { e.preventDefault(); r.pageStep(-1); } break;
       case "PageUp": e.preventDefault(); r.pageStep(-1); break;
       case " ": e.preventDefault(); r.pageStep(e.shiftKey ? -1 : 1); break;
     }

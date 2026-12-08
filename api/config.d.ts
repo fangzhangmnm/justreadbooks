@@ -39,7 +39,10 @@ export declare const READER_DEFAULTS: {
     pixelScale: number;
     pixelGap: number;
     pixelWidth: 3 | 5;
+    pager: number;
 };
+/** BP 机模式能选几行（0.2.43；0 = 关）。 */
+export declare const PAGER_ROWS: readonly [2, 3, 4];
 export declare const READER_WIDTH_PX: {
     readonly novel: 440;
     readonly classic: 660;

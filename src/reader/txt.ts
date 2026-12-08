@@ -9,8 +9,9 @@ import { READER_WIDTH_PX, READING_LINE_ANCHOR } from "../config.ts";
 import { pixelMetrics, dotTiles, dprFraction, CELL_COLS, type PixelMetrics } from "./pixel-grid.ts";
 
 /** pixelScale / pixelGap / pixelWidth 只在像素档起作用：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素；
- *  pixelWidth = 西文字几列宽（0.2.42）：5 = 和汉字一样占 6 列的格子（等宽）；3 = 占 4 列（3 列字 + 1 列空）。 */
-export interface ReaderPrefs { fontSize: number; lineHeight: number; fontFamily: "sans" | "serif" | "pixel"; widthTier: "novel" | "classic"; pixelScale: number; pixelGap: number; pixelWidth: 3 | 5 }
+ *  pixelWidth = 西文字几列宽（0.2.42）：5 = 和汉字一样占 6 列的格子（等宽）；3 = 占 4 列（3 列字 + 1 列空）。
+ *  pager = BP 机模式几行（0.2.43）：0 = 关；2 / 3 / 4 = 屏只有这么几行高、一次翻一整屏。 */
+export interface ReaderPrefs { fontSize: number; lineHeight: number; fontFamily: "sans" | "serif" | "pixel"; widthTier: "novel" | "classic"; pixelScale: number; pixelGap: number; pixelWidth: 3 | 5; pager: number }
 export interface TxtReaderDeps {
   container: HTMLElement;
   onPosition: (a: Anchor) => void;
@@ -37,6 +38,10 @@ export interface TxtReader {
   pageStep(dir: 1 | -1): void;
   /** 手柄 D-pad：N 行量化滚动、对齐行格（Quest）。 */
   lineStep(dir: 1 | -1, lines: number): void;
+  /** BP 机模式几行（0 = 没开；只有像素档才开得了）。 */
+  pagerRows(): number;
+  /** 这一点在不在 BP 机的屏里（点屏 = 翻下一屏，点屏外 = 叫菜单）。 */
+  pagerHit(clientX: number, clientY: number): boolean;
   applyPrefs(p: ReaderPrefs): void;
   /** load 之后用户动过没有（滚 / 翻章）——活书采纳「未动静默换底、已动出 chip」的判据。 */
   touched(): boolean;
@@ -70,7 +75,7 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
   //   容器尺寸、像素比、主题一变就重算。
   let prefs: ReaderPrefs | null = null;
   function layoutPixel(): void {
-    if (!prefs || prefs.fontFamily !== "pixel") { c.dataset.dots = ""; c.style.removeProperty("--px-over"); c.style.removeProperty("--px-under"); return; }
+    if (!prefs || prefs.fontFamily !== "pixel") { c.dataset.dots = ""; c.dataset.shell = ""; c.style.removeProperty("--px-over"); c.style.removeProperty("--px-under"); setPager(null); return; }
     const dpr = window.devicePixelRatio || 1;
     const m = pixelMetrics({ scale: prefs.pixelScale, gap: prefs.pixelGap, dpr, containerLeft: c.getBoundingClientRect().left + c.clientLeft, containerWidth: c.clientWidth, maxWidth: READER_WIDTH_PX[prefs.widthTier] });
     c.style.setProperty("--txt-font-size", `${m.fontSize}px`);
@@ -81,11 +86,60 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     const lcd = document.documentElement.dataset.theme === "lcd";
     const tiles = lcd ? dotTiles({ scale: prefs.pixelScale, gap: prefs.pixelGap, dpr, style: prefs.pixelWidth === 5 ? "cells" : "full", bg: getComputedStyle(c).getPropertyValue("--bg-0").trim() || "#000" }) : null;
     c.dataset.dots = tiles ? "1" : "";
+    c.dataset.shell = lcd ? "1" : "";   // 液晶 + 像素 = 屏装在浅色塑料外框里（styles.css）
     c.style.setProperty("--px-over", tiles ? tiles.over.url : "none");
     c.style.setProperty("--px-over-size", tiles ? `${tiles.over.w}px ${tiles.over.h}px` : "auto");
     c.style.setProperty("--px-under", tiles?.under ? tiles.under.url : "none");
     c.style.setProperty("--px-under-size", tiles?.under ? `${tiles.under.w}px ${tiles.under.h}px` : "auto");
+    // BP 机模式：屏只有 rows 行高，停在阅读区中间；屏的上沿落在「既是整 CSS 像素、又是整物理像素」的位置
+    if (prefs.pager > 0) {
+      const lh = m.fontSize * m.lineHeight, H = prefs.pager * lh, q = dprFraction(dpr)?.q ?? 1;
+      setPager({ rows: prefs.pager, lh, H, top: Math.max(q, Math.round((c.clientHeight - H) / 2 / q) * q) });
+    } else setPager(null);
     alignPixelChapter(m);
+    if (pager) snapPage();
+  }
+  // ── BP 机模式（0.2.43）：屏 = rows 行高的一个窗；正文照旧是一整章，只是每次滚整屏，窗外由 CSS 盖上外框 ──
+  //   页 = 从这一章的上沿（章标题那一行）起每 rows 行一页；滚动位置永远停在某一页上。
+  let pager: { rows: number; lh: number; H: number; top: number } | null = null;
+  function setPager(p: typeof pager): void {
+    pager = p;
+    if (!p) { delete c.dataset.pager; c.style.removeProperty("--pager-top"); c.style.removeProperty("--pager-h"); return; }
+    c.dataset.pager = String(p.rows);
+    c.style.setProperty("--pager-top", `${p.top}px`);
+    c.style.setProperty("--pager-h", `${p.H}px`);
+  }
+  /** 这一章的页几何：第 0 页时的 scrollTop、一页多高、最后一页是第几页。 */
+  function pages(): { base: number; step: number; last: number } | null {
+    const sec = c.querySelector<HTMLElement>(".txt-chapter"); if (!pager || !sec) return null;
+    const step = pager.H, base = sec.offsetTop - pager.top;
+    return { base, step, last: Math.max(0, Math.ceil(sec.offsetHeight / step - 1e-6) - 1) };
+  }
+  function pageNow(g: { base: number; step: number; last: number }): number { return Math.max(0, Math.min(g.last, Math.floor((c.scrollTop - g.base) / g.step + 1e-3))); }
+  function showPage(i: number): void { const g = pages(); if (!g) return; c.scrollTop = g.base + Math.max(0, Math.min(g.last, i)) * g.step; }
+  function snapPage(): void { const g = pages(); if (g) showPage(pageNow(g)); }
+  // 屏里不能自由滚（overflow: hidden）：滚轮、上下划都换成翻一屏
+  let wheelAcc = 0, wheelAt = 0, swipe: { y: number } | null = null;
+  c.addEventListener("wheel", (e) => {
+    if (!pager) return;
+    e.preventDefault();
+    const now = performance.now(); if (now - wheelAt > 300) wheelAcc = 0;
+    wheelAcc += e.deltaY;
+    if (Math.abs(wheelAcc) >= 40 && now - wheelAt > 200) { wheelAt = now; const dir = wheelAcc > 0 ? 1 : -1; wheelAcc = 0; stepPage(dir); }
+  }, { passive: false });
+  c.addEventListener("touchstart", (e) => { swipe = pager && e.touches.length === 1 ? { y: e.touches[0]!.clientY } : null; }, { passive: true });
+  c.addEventListener("touchend", (e) => {
+    const s = swipe; swipe = null; if (!s || !pager) return;
+    const dy = (e.changedTouches[0]?.clientY ?? s.y) - s.y;
+    if (Math.abs(dy) >= 40) stepPage(dy < 0 ? 1 : -1);
+  }, { passive: true });
+  function stepPage(dir: 1 | -1): void {
+    const g = pages(); if (!g) return;
+    touchedFlag = true;
+    const i = pageNow(g);
+    if (dir > 0) { if (i >= g.last) next(); else showPage(i + 1); }
+    else if (i <= 0) { if (cur > 0) goTo(cur - 1, 1); }   // 回到上一章的最后一屏
+    else showPage(i - 1);
   }
   /** 每次换章 / 重排之后，把这一章对到格子上（两件事）：
    *  ① 章的上沿落在整数个物理像素上。它上面的翻章栏高度随界面字体走，像素比不是整数时上沿常停在半个物理像素上：字被浏览器
@@ -102,7 +156,7 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     if (!pixel) { h?.style.removeProperty("--px-title-pad"); return; }
     const q = dprFraction(window.devicePixelRatio || 1)?.q ?? 1;
     const top = sec.getBoundingClientRect().top - c.getBoundingClientRect().top - c.clientTop + c.scrollTop;   // 不补时上沿在哪
-    sec.style.setProperty("--px-top-pad", `${Math.ceil(top / q - 1e-6) * q - top}px`);
+    sec.style.setProperty("--px-top-pad", `${Math.ceil(top / q - 1e-3) * q - top}px`);
     if (!h) return;
     h.style.removeProperty("--px-title-pad");
     const r = document.createRange(); r.selectNodeContents(h);
@@ -186,7 +240,7 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     const yf = pendingFrac ?? 0; pendingFrac = null;
     requestAnimationFrame(() => {
       c.scrollTop = maxScroll() * yf;
-      requestAnimationFrame(() => { c.scrollTop = maxScroll() * yf; restoring = false; });
+      requestAnimationFrame(() => { c.scrollTop = maxScroll() * yf; snapPage(); restoring = false; });
     });
     d.onChapter(cur, titleOf(cur));
   }
@@ -225,12 +279,12 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     text = pending.text; chapters = pending.chapters; pending = null;
     cur = resolveAnchor(anchor, chapters);
   }
-  function goTo(i: number): void {
+  function goTo(i: number, frac = 0): void {
     if (chapters.length === 0 && !pending) return;
     swapPending();
     const idx = Math.max(0, Math.min(chapters.length - 1, i));
     if (idx === cur && c.scrollTop < 4) return;
-    cur = idx; pendingFrac = 0; touchedFlag = true;
+    cur = idx; pendingFrac = frac; touchedFlag = true;
     render();
     const p = current(); if (p) d.onPosition(p);
   }
@@ -264,19 +318,21 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
       swapPending();
       const i = resolveAnchor(anchor, chapters);
       if (i !== cur) { cur = i; pendingFrac = clampFrac(anchor.frac); render(); }
-      else { restoring = true; c.scrollTop = maxScroll() * clampFrac(anchor.frac); requestAnimationFrame(() => { c.scrollTop = maxScroll() * clampFrac(anchor.frac); restoring = false; }); }
+      else { restoring = true; c.scrollTop = maxScroll() * clampFrac(anchor.frac); snapPage(); requestAnimationFrame(() => { c.scrollTop = maxScroll() * clampFrac(anchor.frac); snapPage(); restoring = false; }); }
       return true;
     },
-    goTo, next, prev,
+    goTo: (i) => goTo(i), next, prev,
     currentIndex: () => cur,
     chapters: () => chapters,
     titleOf,
     pageStep(dir) {
+      if (pager) { stepPage(dir); return; }
       touchedFlag = true;
       if (dir > 0) { if (c.scrollTop >= maxScroll() - 4) next(); else c.scrollBy({ top: c.clientHeight * 0.9, behavior: "smooth" }); }
       else { if (c.scrollTop <= 4) prev(); else c.scrollBy({ top: -c.clientHeight * 0.9, behavior: "smooth" }); }
     },
     lineStep(dir, lines) {
+      if (pager) { stepPage(dir); return; }
       touchedFlag = true;
       const cs = getComputedStyle(c);
       const fs = parseFloat(cs.getPropertyValue("--txt-font-size")), lh = parseFloat(cs.getPropertyValue("--txt-line-height"));
@@ -297,6 +353,13 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
       c.dataset.pixelWidth = String(p.pixelWidth);
       layoutPixel();
     },
+    pagerRows: () => pager?.rows ?? 0,
+    pagerHit(x, y) {
+      if (!pager) return false;
+      const box = c.getBoundingClientRect(), ml = parseFloat(c.style.getPropertyValue("--px-inner-ml")) || 0, w = parseFloat(c.style.getPropertyValue("--px-inner-width")) || box.width;
+      const top = box.top + pager.top;
+      return y >= top && y <= top + pager.H && x >= box.left + ml && x <= box.left + ml + w;
+    },
     touched: () => touchedFlag,
     isLoaded: () => loaded,
     bodyText: () => bodyNode()?.data ?? "",
@@ -305,12 +368,19 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
       const body = c.querySelector<HTMLElement>(".txt-body"); if (!body) return 0;
       const box = c.getBoundingClientRect(), b = body.getBoundingClientRect();
       const lh = parseFloat(getComputedStyle(body).lineHeight) || 30;
-      return offsetAt(b.left + 4, Math.max(box.top, b.top) + lh * 0.5) ?? 0;
+      return offsetAt(b.left + 4, Math.max(box.top + (pager?.top ?? 0), b.top) + lh * 0.5) ?? 0;
     },
     markReading,
     revealSpan(span) {
       const r = rangeOf(span); if (!r) return;
       const q = r.getBoundingClientRect(), box = c.getBoundingClientRect();
+      const g = pages();
+      if (g && pager) {   // BP 机：翻到这一句开头所在的那一屏（一句跨屏时，读到下一屏的字再翻）
+        const y = q.top - box.top + c.scrollTop - pager.top;   // 这一句在「第 0 页时屏的上沿」以下多少
+        const i = Math.max(0, Math.min(g.last, Math.floor((y - g.base) / g.step + 1e-3)));
+        if (i !== pageNow(g)) { touchedFlag = true; showPage(i); }
+        return;
+      }
       const top = q.top - box.top, bottom = q.bottom - box.top;
       if (top >= box.height * 0.12 && bottom <= box.height * 0.72) return;   // 已经在舒服的范围里
       touchedFlag = true;

@@ -1052,6 +1052,26 @@ export declare const S: {
         readonly zh: "5 宽（等宽）";
         readonly en: "5 wide (monospace)";
     };
+    readonly "settings.pager": {
+        readonly zh: "BP 机模式";
+        readonly en: "Pager mode";
+    };
+    readonly "settings.pagerOff": {
+        readonly zh: "关";
+        readonly en: "Off";
+    };
+    readonly "settings.pager2": {
+        readonly zh: "2 行";
+        readonly en: "2 lines";
+    };
+    readonly "settings.pager3": {
+        readonly zh: "3 行";
+        readonly en: "3 lines";
+    };
+    readonly "settings.pager4": {
+        readonly zh: "4 行";
+        readonly en: "4 lines";
+    };
     readonly "settings.pixelFontCredit": {
         readonly zh: "像素字体：TinyChinese 内测版，汉字由作者自己画；没画的字借 k6x8（© 門真なむ，littlelimit.net，可自由使用、修改、再发布）。";
         readonly en: "Pixel font: TinyChinese beta, Chinese glyphs drawn by the author; others borrowed from k6x8 (© Kadoma Namu, littlelimit.net, free to use, modify and redistribute).";

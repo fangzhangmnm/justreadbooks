@@ -1,6 +1,7 @@
 import type { Chapter, Anchor, LiveUpdate } from "../chapters/index.ts";
 /** pixelScale / pixelGap / pixelWidth 只在像素档起作用：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素；
- *  pixelWidth = 西文字几列宽（0.2.42）：5 = 和汉字一样占 6 列的格子（等宽）；3 = 占 4 列（3 列字 + 1 列空）。 */
+ *  pixelWidth = 西文字几列宽（0.2.42）：5 = 和汉字一样占 6 列的格子（等宽）；3 = 占 4 列（3 列字 + 1 列空）。
+ *  pager = BP 机模式几行（0.2.43）：0 = 关；2 / 3 / 4 = 屏只有这么几行高、一次翻一整屏。 */
 export interface ReaderPrefs {
     fontSize: number;
     lineHeight: number;
@@ -9,6 +10,7 @@ export interface ReaderPrefs {
     pixelScale: number;
     pixelGap: number;
     pixelWidth: 3 | 5;
+    pager: number;
 }
 export interface TxtReaderDeps {
     container: HTMLElement;
@@ -43,6 +45,10 @@ export interface TxtReader {
     pageStep(dir: 1 | -1): void;
     /** 手柄 D-pad：N 行量化滚动、对齐行格（Quest）。 */
     lineStep(dir: 1 | -1, lines: number): void;
+    /** BP 机模式几行（0 = 没开；只有像素档才开得了）。 */
+    pagerRows(): number;
+    /** 这一点在不在 BP 机的屏里（点屏 = 翻下一屏，点屏外 = 叫菜单）。 */
+    pagerHit(clientX: number, clientY: number): boolean;
     applyPrefs(p: ReaderPrefs): void;
     /** load 之后用户动过没有（滚 / 翻章）——活书采纳「未动静默换底、已动出 chip」的判据。 */
     touched(): boolean;

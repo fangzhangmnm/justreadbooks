@@ -159,6 +159,44 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--z-page) + 1);
   background: radial-gradient(ellipse at center, transparent 55%, rgba(29, 42, 18, 0.22) 100%);
 }
+/* 外框（0.2.43，user 12-08「浅色塑料掌机…不要小字，只是色彩和质感（比如立体之类的），不抢注意力」「uiux可以做成按键和计算器上面的字的样子」）：
+   液晶主题 + 像素档（txt.ts 标 .reader[data-shell]）时，正文那一栏是一块屏，屏外是浅色塑料。屏 = 栏的底色 + 屏边一窄条没有点的玻璃（::before 的边框）
+   + 一道深色下陷框（::before 的阴影：左上暗、右下亮）+ 四边往里压暗（::after，数照小黑屋 body.lcd-screen .page）。两层都固定在视口上，字在下面滚；
+   原来盖满整个视口的椭圆压暗在这时不画。顶栏换成同一块塑料，按钮做成凸起的键。 */
+:root[data-theme="lcd"] { --shell: #DAD7CE; --shell-key-hi: #E8E5DD; --shell-key: #CDC9BE; --shell-edge: #A6A295; --shell-ink: #3B3E38; --shell-ink-soft: #6C6E65; --shell-frame: #4F524C; }
+.reader[data-shell="1"] { --glass-m: 8px; --screen-frame: 0 0 0 6px var(--shell-frame), -1px -1px 0 7px rgba(40, 38, 30, 0.22), 1px 1px 0 7px rgba(255, 255, 255, 0.7); background: var(--shell); scrollbar-color: var(--shell-edge) var(--shell); }
+.reader[data-shell="1"]::-webkit-scrollbar-track { background: var(--shell); }
+.reader[data-shell="1"]::-webkit-scrollbar-thumb { background: var(--shell-edge); }
+.reader[data-shell="1"] .txt-inner { background: var(--bg-1); }
+.reader[data-shell="1"]::before, .reader[data-shell="1"]::after, .reader[data-pager]::before {
+  content: ""; position: fixed; pointer-events: none; box-sizing: border-box;
+  left: calc(var(--px-inner-ml) - var(--glass-m)); width: calc(var(--px-inner-width) + 2 * var(--glass-m)); top: -14px; bottom: -14px;
+}
+.reader[data-shell="1"]::before, .reader[data-pager]::before { z-index: calc(var(--z-page) + 1); border: var(--glass-m) solid var(--bg-1); box-shadow: var(--screen-frame); }
+.reader[data-shell="1"]::after { z-index: calc(var(--z-page) + 2); box-shadow: inset 0 0 36px rgba(29, 42, 18, 0.30), inset 0 2px 8px rgba(29, 42, 18, 0.30); }
+:root[data-theme="lcd"] body[data-reading="1"]:has(.reader[data-shell="1"]) { background: var(--shell); }
+:root[data-theme="lcd"] body[data-reading="1"]:has(.reader[data-shell="1"])::after { content: none; }
+:root[data-theme="lcd"] body[data-reading="1"][data-chrome="shown"]:has(.reader[data-shell="1"]) .top-bar { background: var(--shell); box-shadow: 0 1px 0 var(--shell-edge); gap: 6px; }
+:root[data-theme="lcd"] body[data-reading="1"]:has(.reader[data-shell="1"]) .top-bar :is(.menu-button, .auth-action) {
+  color: var(--shell-ink); border: 0; background: linear-gradient(var(--shell-key-hi), var(--shell-key));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 0 var(--shell-edge), 0 3px 4px rgba(40, 38, 30, 0.16); margin-bottom: 2px;
+  transition: transform 60ms ease, box-shadow 60ms ease;
+}
+:root[data-theme="lcd"] body[data-reading="1"]:has(.reader[data-shell="1"]) .top-bar :is(.menu-button, .auth-action):active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 var(--shell-edge); }
+:root[data-theme="lcd"] body[data-reading="1"]:has(.reader[data-shell="1"]) .top-bar .book-title { color: var(--shell-ink); }
+:root[data-theme="lcd"] body[data-reading="1"]:has(.reader[data-shell="1"]) .top-bar .chapter-line { color: var(--shell-ink-soft); }
+/* BP 机模式（0.2.43，user 12-08「仿照一下wxhw的galgame模式加一个bp机模式」）：屏只有几行高、停在阅读区中间（txt.ts 算 --pager-top / --pager-h，
+   落在整物理像素上），一次翻一整屏、不能自由滚。屏外整块盖上外框（::before 往外铺一大圈阴影）；翻章栏藏起来，章末再翻 = 下一章。
+   不在液晶主题时也能开：屏外盖界面的次底色、一道细线。 */
+.reader[data-pager] { --glass-m: 8px; --screen-frame: 0 0 0 1px var(--line-strong); --pager-mask: var(--bg-2); }
+.reader[data-pager][data-shell="1"] { --screen-frame: 0 0 0 6px var(--shell-frame), -1px -1px 0 7px rgba(40, 38, 30, 0.22), 1px 1px 0 7px rgba(255, 255, 255, 0.7); --pager-mask: var(--shell); }
+body[data-reading="1"] .reader[data-pager] { padding-top: var(--pager-top); overflow-y: hidden; scrollbar-width: none; }
+.reader[data-pager]::-webkit-scrollbar { display: none; }
+.reader[data-pager] .txt-inner { padding: 0 0 100vh; }   /* 底下垫一屏：最后一页也能翻到屏里（屏在中间，下面还有半个视口高） */
+.reader[data-pager] .chapter-nav { display: none; }
+.reader[data-font-family="pixel"][data-pager] .txt-chapter { margin-top: var(--px-top-pad, 0px); }
+.reader[data-pager]::before { top: calc(var(--pager-top) - var(--glass-m)); bottom: auto; height: calc(var(--pager-h) + 2 * var(--glass-m)); box-shadow: var(--screen-frame), 0 0 0 100vmax var(--pager-mask); }
+.reader[data-pager][data-shell="1"]::after { top: calc(var(--pager-top) - var(--glass-m)); bottom: auto; height: calc(var(--pager-h) + 2 * var(--glass-m)); box-shadow: inset 0 0 18px rgba(29, 42, 18, 0.30), inset 0 2px 6px rgba(29, 42, 18, 0.30); }
 .reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0 0 0 var(--px-title-pad, 0px); border-bottom: 0; text-align: left; }   /* 居中由 txt.ts alignPixelTitle 算（落在整格 / 整个字像素上），不让浏览器居中出半个字像素 */
 .chapter-nav { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 8px; }
 .chapter-nav-bottom { margin: 32px 0 0; }

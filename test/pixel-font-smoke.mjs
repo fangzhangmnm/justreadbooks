@@ -63,9 +63,10 @@ try {
     check(`${T} 栏宽 = 整数个格子`, Math.abs(g.width / (6 * unit) - Math.round(g.width / (6 * unit))) < 1e-3, JSON.stringify(g));
     check(`${T} 栏左边落在整数个物理像素上`, Math.abs(g.left * dpr - Math.round(g.left * dpr)) < 1e-3, JSON.stringify(g));
     // 边缘压暗（液晶主题、阅读中）在；比颜色前先把它藏起来，不然四周的暗角会算成「糊」
-    const vignette = await page.evaluate(() => { const st = getComputedStyle(document.body, "::after"); return st.content !== "none" && st.backgroundImage.includes("radial-gradient") && st.position === "fixed"; });
-    check(`${T} 液晶主题阅读时有边缘压暗`, vignette);
-    await page.addStyleTag({ content: "body::after { display: none !important; }" });
+    // 0.2.43：液晶 + 像素 = 屏装在外框里，压暗画在屏上（#reader::after，固定在视口、四边往里压），整视口的椭圆压暗不画
+    const vignette = await page.evaluate(() => { const st = getComputedStyle(document.getElementById("reader"), "::after"); return document.getElementById("reader").dataset.shell === "1" && st.position === "fixed" && st.boxShadow.includes("inset") && getComputedStyle(document.body, "::after").content === "none"; });
+    check(`${T} 液晶主题阅读时屏装在外框里、四边压暗`, vignette);
+    await page.addStyleTag({ content: "body::after, #reader::before, #reader::after { display: none !important; }" });
     // 先关掉点阵截一张（只许底色和字色两种），再开点阵截一张（只许底色 / 没亮的点 / 字色三种；被缝去掉的墨点全在格子边上）
     const dots = await page.evaluate(() => document.getElementById("reader").dataset.dots === "1");
     check(`${T} 点阵：倍数 ≥ 3 就画（像素比不是整数也画）`, dots === (g.scale >= 3), `scale=${g.scale} dots=${dots}`);
@@ -168,7 +169,7 @@ try {
     await page.evaluate(() => window.__jrb.openBook("深.txt", { quiet: true }));
     await page.waitForFunction(() => window.__jrb.book()?.name === "深.txt", null, { timeout: 10000 });
     await page.evaluate(() => window.__jrb.fontReady());
-    await page.addStyleTag({ content: "body::after { display: none !important; }" });
+    await page.addStyleTag({ content: "body::after, #reader::before, #reader::after { display: none !important; }" });
     // 滚到深处，停在某一行的上沿正好贴着阅读区上沿的位置（截图从行的上沿起，下面按行高取模）
     const clip = await page.evaluate(async ([k, dpr]) => {
       const rd = document.getElementById("reader"), body = rd.querySelector(".txt-body"), lh = 11 * k / dpr;
