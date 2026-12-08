@@ -134,6 +134,9 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
 .reader[data-font-family="sans"] .txt-body, .reader[data-font-family="sans"] .txt-chapter-title { font-family: var(--font-reading-sans); }
 /* 像素档（0.2.31）：格子由 txt.ts layoutPixel() 算（字号 / 行高 / 栏宽 / 栏左边都落在整数个物理像素上）。
    这里把会让字偏离格子的东西都关掉：字间距、浏览器加粗 / 斜体、字距调整、标点挤压、中西文自动加空、抗锯齿（mac）。标题和正文同一个倍数、不加粗、不画底线。 */
+.reader[data-font-family="pixel"][data-pixel-width="3"] { --font-reading-pixel: "JRB Pixel 3w", "JRB Pixel Tofu", ui-monospace, monospace; }   /* 3 宽：西文占 4 列 */
+.reader[data-font-family="pixel"] .chapter-nav-top { margin-bottom: 0; }   /* 下面那 8 像素挪到章的上边距里，和补的那一点加在一起（两个外边距挨着会合并成大的那个，补的就没了） */
+.reader[data-font-family="pixel"] .txt-chapter { margin-top: calc(8px + var(--px-top-pad, 0px)); }   /* 补到整数个物理像素：txt.ts alignPixelChapter */
 .reader[data-font-family="pixel"] .txt-inner { max-width: none; width: var(--px-inner-width); margin-left: var(--px-inner-ml); margin-right: 0; padding-left: 0; padding-right: 0; }
 .reader[data-font-family="pixel"] .txt-body, .reader[data-font-family="pixel"] .txt-chapter-title {
   font-family: var(--font-reading-pixel); letter-spacing: 0; font-weight: 400; font-style: normal; font-synthesis: none; font-kerning: none; font-variant-ligatures: none;
@@ -142,38 +145,21 @@ body[data-reading="1"][data-chrome="shown"] .reader { padding-top: calc(var(--to
 /* 自成合成层 → Chrome 改用灰度抗锯齿（Windows / Linux 的次像素抗锯齿会给对齐的边也涂上彩边）。只给 Chromium（txt.ts 按 navigator.userAgentData 标 data-gray-aa）：
    0.2.31–0.2.36 对所有浏览器都加，iPad 上的 WebKit 把长章节的正文（连带格子两层）提成几万像素高的合成层，分块画时接缝处撕裂（user 12-05 截图）；苹果设备本来就不做次像素抗锯齿，用不着 */
 .reader[data-font-family="pixel"][data-gray-aa="1"] .txt-body { will-change: transform; }
-/* 点阵（液晶主题 + 像素档，倍数 ≥ 3）：整章铺一层格子——底下是没亮的点（--lcd-ghost），上面盖底色的缝（1 物理像素，落在每个字像素的右边和下边），
-   亮着的字像素就被切成一个个小方块。格子原点 = 章的左上角（栏左边已对齐物理像素；标题和正文都是整行高），奇数行距时往下错半个字像素。 */
-:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter {
-  position: relative; isolation: isolate; background-color: var(--lcd-ghost);
-}
-/* 1602 式（0.2.35，user「1602是字和字之间没有像素的」）：没亮的点只在每个字的 5×8 里——每格第 6 列、每行上下的行距涂回底色；垫在字下面 */
-:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  /* 小图块铺开，不用铺满整章的重复渐变：0.2.31–0.2.37 是后者，长章节（几万像素高、上万个周期）在 iPad 的 WebKit 上走样——缝大片消失、
-     个别地方变成整片底色盖住字（user 12-05 截图，「长到一定之后就会出」）。图块 = 「像素比」个字格 × 「像素比」行（整数个 CSS 像素，txt.ts 算），块里只有几个周期 */
-  background-image:
-    repeating-linear-gradient(to right, transparent 0 var(--px-glyph-w), var(--bg-0) var(--px-glyph-w) var(--px-cell)),
-    repeating-linear-gradient(to bottom, var(--bg-0) 0 var(--px-hl), transparent var(--px-hl) var(--px-hl-end), var(--bg-0) var(--px-hl-end) var(--px-lh));
-  background-size: var(--px-tile-cw) var(--px-tile-lh);
-  background-repeat: repeat;
-}
-:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background-image:   /* 小图块铺开（同上）：图块 = 「像素比」× 「像素比」个字像素 */
-    repeating-linear-gradient(to right, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--px-seam) calc(var(--px-unit) - var(--px-line)) var(--px-unit)),
-    repeating-linear-gradient(to bottom, transparent 0 calc(var(--px-unit) - var(--px-line)), var(--px-seam) calc(var(--px-unit) - var(--px-line)) var(--px-unit));
-  background-size: var(--px-tile-u) var(--px-tile-u);
-  background-repeat: repeat;
-  --px-seam: color-mix(in srgb, var(--bg-0) var(--px-seam-alpha, 100%), transparent);   /* 子像素细线 = 1 物理像素 × 浓度 */
-  background-position: 0 var(--px-grid-y);
-}
+/* 点阵（液晶主题 + 像素档）：整章底色换成没亮的点（--lcd-ghost），上面盖一层格缝（::after，底色，把亮着的字像素切成一个个小方块）。
+   5 宽是 1602 式：字下面再垫一层（::before），把每个字的 5×8 以外（每格第 6 列、行距）涂回底色；3 宽是整面的点，没有这一层。
+   两层都是小图块平铺，图块由 reader/pixel-grid.ts 按物理像素画好（什么像素比都对得上；不用渐变：渐变在非整数像素比下会糊，
+   铺满整章的渐变在 iPad WebKit 的长章节上还会走样，user 12-05 截图）。 */
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter { position: relative; isolation: isolate; background-color: var(--lcd-ghost); }
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::before,
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-repeat: repeat; image-rendering: pixelated; }
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::before { z-index: -1; background-image: var(--px-under); background-size: var(--px-under-size); }
+:root[data-theme="lcd"] .reader[data-font-family="pixel"][data-dots="1"] .txt-chapter::after { background-image: var(--px-over); background-size: var(--px-over-size); }
 /* 边缘压暗（0.2.35，user「还有边缘压暗」）：液晶主题下阅读区四周往里变暗一点，像老液晶屏；盖在阅读区上、不随滚动走，什么字体都有 */
 :root[data-theme="lcd"] body[data-reading="1"]::after {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: calc(var(--z-page) + 1);
   background: radial-gradient(ellipse at center, transparent 55%, rgba(29, 42, 18, 0.22) 100%);
 }
-.reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0 0 0 calc(var(--px-title-pad, 0) * var(--px-cell)); border-bottom: 0; text-align: left; }   /* 居中按整格算（txt.ts alignPixelTitle），不让浏览器居中出半格 */
+.reader[data-font-family="pixel"] .txt-chapter-title { font-size: var(--txt-font-size); line-height: calc(var(--txt-font-size) * var(--txt-line-height)); margin: 0 0 calc(var(--txt-font-size) * var(--txt-line-height)); padding: 0 0 0 var(--px-title-pad, 0px); border-bottom: 0; text-align: left; }   /* 居中由 txt.ts alignPixelTitle 算（落在整格 / 整个字像素上），不让浏览器居中出半个字像素 */
 .chapter-nav { display: flex; align-items: center; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 8px; }
 .chapter-nav-bottom { margin: 32px 0 0; }
 .chapter-nav-button { flex: 0 0 auto; padding: 8px 14px; font-size: 13px; background: var(--bg-2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-family: inherit; white-space: nowrap; transition: background 120ms ease, color 120ms ease; }

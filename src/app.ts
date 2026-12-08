@@ -66,17 +66,18 @@ function readerPrefs(): ReaderPrefs {
     widthTier: p.widthTier === "classic" ? "classic" : "novel",
     pixelScale: Math.min(PIXEL_SCALE_RANGE.max, Math.max(PIXEL_SCALE_RANGE.min, Math.round(Number(p.pixelScale)) || defaultPixelScale(window.devicePixelRatio || 1))),
     pixelGap: (PIXEL_GAPS as readonly number[]).includes(Number(p.pixelGap)) ? Number(p.pixelGap) : READER_DEFAULTS.pixelGap,
+    pixelWidth: Number(p.pixelWidth) === 5 ? 5 : Number(p.pixelWidth) === 3 ? 3 : READER_DEFAULTS.pixelWidth,
   };
 }
-function setReaderPrefs(patch: Partial<ReaderPrefs>): void { const next = { ...readerPrefs(), ...patch }; deviceKvSetJson(KV_PREFS, next); reader.applyPrefs(next); renderSettings(); if (patch.fontFamily) void ensureReadingFont(); }
+function setReaderPrefs(patch: Partial<ReaderPrefs>): void { const next = { ...readerPrefs(), ...patch }; deviceKvSetJson(KV_PREFS, next); reader.applyPrefs(next); renderSettings(); if (patch.fontFamily || patch.pixelWidth) void ensureReadingFont(); }
 // ── 内置字体（0.2.0）：黑体档 = 家族公共字体（思源黑体全量）；像素档（0.2.31）= TinyChinese 暂行版 + 缺字方框。首帧之后才取；宋体档不取。──
-const fontInstall: { sans?: Promise<boolean>; pixel?: Promise<boolean> } = {};
+const fontInstall: { [k: string]: Promise<boolean> | undefined } = {};
 /** 装当前档的内置字体。装进文档那一下正文会重排（行高、折行都可能变）→ 先记下章内比例，装完按同一比例对回去，读到哪还在哪。 */
 function ensureReadingFont(): Promise<boolean> {
-  const fam = readerPrefs().fontFamily;
-  if (fam === "serif") return Promise.resolve(false);
-  const load: Promise<FontFace[] | null> = fam === "sans" ? loadSansFace().then((f) => (f ? [f] : null)) : loadPixelFaces();
-  return (fontInstall[fam] ??= load.then((faces) => {
+  const p = readerPrefs();
+  if (p.fontFamily === "serif") return Promise.resolve(false);
+  const fam = p.fontFamily === "pixel" ? `pixel${p.pixelWidth}` : "sans";   // 像素档 3 宽 / 5 宽各是一份字体
+  return (fontInstall[fam] ??= (p.fontFamily === "sans" ? loadSansFace().then((f) => (f ? [f] : null)) : loadPixelFaces(p.pixelWidth)).then((faces) => {
     if (!faces) { delete fontInstall[fam]; return false; }
     const at = book ? reader.current() : null;
     for (const f of faces) document.fonts.add(f);
@@ -437,7 +438,8 @@ function renderSettings(): void {
   // 像素档：字号换成倍数、行高换成行距（字像素行数）；别的档藏起这两行
   const pixel = p.fontFamily === "pixel";
   $("fontSizeRow").hidden = pixel; $("lineHeightRow").hidden = pixel;
-  $("pixelScaleRow").hidden = !pixel; $("pixelGapRow").hidden = !pixel; $("pixelFontNote").hidden = !pixel;
+  $("pixelScaleRow").hidden = !pixel; $("pixelGapRow").hidden = !pixel; $("pixelWidthRow").hidden = !pixel; $("pixelFontNote").hidden = !pixel;
+  $<HTMLSelectElement>("pixelWidthSelect").value = String(p.pixelWidth);
   $("pixelScaleValue").textContent = t("settings.pixelScaleValue", { n: p.pixelScale });
   const gs = $<HTMLSelectElement>("pixelGapSelect");
   if (!gs.options.length) for (const g of PIXEL_GAPS) { const o = document.createElement("option"); o.value = String(g); o.textContent = String(g); gs.appendChild(o); }
@@ -471,6 +473,7 @@ $<HTMLSelectElement>("fontSelect").addEventListener("change", (e) => { const v =
 $("pixelScaleDown").addEventListener("click", () => setReaderPrefs({ pixelScale: Math.max(PIXEL_SCALE_RANGE.min, readerPrefs().pixelScale - 1) }));
 $("pixelScaleUp").addEventListener("click", () => setReaderPrefs({ pixelScale: Math.min(PIXEL_SCALE_RANGE.max, readerPrefs().pixelScale + 1) }));
 $<HTMLSelectElement>("pixelGapSelect").addEventListener("change", (e) => setReaderPrefs({ pixelGap: Number((e.target as HTMLSelectElement).value) }));
+$<HTMLSelectElement>("pixelWidthSelect").addEventListener("change", (e) => setReaderPrefs({ pixelWidth: (e.target as HTMLSelectElement).value === "5" ? 5 : 3 }));
 $<HTMLSelectElement>("widthSelect").addEventListener("change", (e) => setReaderPrefs({ widthTier: (e.target as HTMLSelectElement).value === "classic" ? "classic" : "novel" }));
 $<HTMLSelectElement>("themeSelect").addEventListener("change", (e) => applyTheme((e.target as HTMLSelectElement).value as Theme));
 $<HTMLSelectElement>("shelfLayoutSelect").addEventListener("change", (e) => galleryHost.setLayout((e.target as HTMLSelectElement).value === "cards" ? "cards" : "list"));

@@ -34,21 +34,22 @@ export function loadSansFace(): Promise<FontFace | null> {
 //   TinyChinese 暂行版（5×7 汉字、6×8 格子，WOFF2 约 56 KB）+ 缺字方框字体（0.6 KB：汉字区每个码位都是同一个方框，
 //   排在后面 → 没画的字显示方框、不被浏览器换成系统字体；user 12-05「显示方框」）。出处、哈希见 vendor/fonts/README.md。
 //   和黑体档一样：只有像素档才取，首帧之后才取，装进文档由 app.ts 记位置、装完对回去。
-/** 像素档 CSS family（styles.css `--font-reading-pixel` 的前两位）。 */
-export const PIXEL_FAMILY = "JRB Pixel";
+/** 像素档 CSS family（styles.css `--font-reading-pixel`）。5 宽 / 3 宽各一份字体（0.2.42），缺字方框共用。 */
+export const PIXEL_FAMILY = { 5: "JRB Pixel", 3: "JRB Pixel 3w" } as const;
 export const PIXEL_TOFU_FAMILY = "JRB Pixel Tofu";
 
-let pixelLoading: Promise<FontFace[] | null> | null = null;
-/** 取像素字体和缺字方框，解析成两个 FontFace（还没进文档）。拿不到 → null，下次调用再试。 */
-export function loadPixelFaces(): Promise<FontFace[] | null> {
-  return (pixelLoading ??= (async () => {
-    if (typeof FontFace === "undefined" || typeof document === "undefined") return null;
-    try {
-      const [a, b] = await Promise.all([fetch("./vendor/fonts/tinychinese.woff2"), fetch("./vendor/fonts/tinychinese-tofu.woff2")]);
-      if (!a.ok || !b.ok) return null;
-      const faces = [new FontFace(PIXEL_FAMILY, await a.arrayBuffer()), new FontFace(PIXEL_TOFU_FAMILY, await b.arrayBuffer())];
-      await Promise.all(faces.map((f) => f.load()));
-      return faces;
-    } catch (e) { console.warn("[fonts] pixel font failed to load", e); return null; }
-  })().then((faces) => { if (!faces) pixelLoading = null; return faces; }));
+const pixelLoading: { [k: string]: Promise<FontFace | null> | undefined } = {};
+function pixelFace(family: string, url: Promise<Response>): Promise<FontFace | null> {
+  return (pixelLoading[family] ??= (async () => {
+    try { const r = await url; if (!r.ok) return null; const f = new FontFace(family, await r.arrayBuffer()); await f.load(); return f; }
+    catch (e) { console.warn("[fonts] pixel font failed to load", e); return null; }
+  })().then((f) => { if (!f) delete pixelLoading[family]; return f; }));
+}
+/** 取像素字体（3 宽或 5 宽那一份）和缺字方框，解析成两个 FontFace（还没进文档）。拿不到 → null，下次调用再试。 */
+export async function loadPixelFaces(width: 3 | 5): Promise<FontFace[] | null> {
+  if (typeof FontFace === "undefined" || typeof document === "undefined") return null;
+  // 路径直接写字面量：黄线区守卫只认 fetch("./…")
+  const main = width === 3 ? pixelFace(PIXEL_FAMILY[3], fetch("./vendor/fonts/tinychinese-3w.woff2")) : pixelFace(PIXEL_FAMILY[5], fetch("./vendor/fonts/tinychinese.woff2"));
+  const faces = await Promise.all([main, pixelFace(PIXEL_TOFU_FAMILY, fetch("./vendor/fonts/tinychinese-tofu.woff2"))]);
+  return faces.every((f) => f) ? (faces as FontFace[]) : null;
 }

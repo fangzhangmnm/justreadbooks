@@ -38,6 +38,7 @@ export declare const READER_DEFAULTS: {
     widthTier: "novel" | "classic";
     pixelScale: number;
     pixelGap: number;
+    pixelWidth: 3 | 5;
 };
 export declare const READER_WIDTH_PX: {
     readonly novel: 440;
@@ -54,6 +55,8 @@ export declare const PIXEL_SCALE_RANGE: {
     readonly max: 12;
 };
 export declare const PIXEL_GAPS: readonly [0, 1, 2, 3, 4, 6];
+/** 液晶点阵的缝占一个点距的几成（真 1602：点约 0.55 mm、缝约 0.05 mm ≈ 9%）。缝比 1 个物理像素细时，画 1 物理像素、按比例减淡浓度（看上去等于更细的线，位置照样对齐）。 */
+export declare const PIXEL_SEAM_RATIO = 0.1;
 export declare function defaultPixelScale(dpr: number): number;
 /** 语音包来源（家族模型仓；黄线区登记在 CLAUDE.md）。设置里可改成任何镜像——app 钉的是清单哈希不是网址。 */
 export declare const READ_ALOUD_MODEL_SOURCE = "https://fangzhangmnm.github.io/pwa-models";

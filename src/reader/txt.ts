@@ -5,10 +5,12 @@
 //   · 偏好（字号/行高/字体/行宽档）经 CSS 变量作用在容器上；由 app 从 device-kv 读了传进来
 import type { Chapter, Anchor, LiveUpdate } from "../chapters/index.ts";
 import { resolveAnchor, clampFrac, diff as chapterDiff } from "../chapters/index.ts";
-import { READER_WIDTH_PX, READING_LINE_ANCHOR, PIXEL_SEAM_RATIO } from "../config.ts";
+import { READER_WIDTH_PX, READING_LINE_ANCHOR } from "../config.ts";
+import { pixelMetrics, dotTiles, dprFraction, CELL_COLS, type PixelMetrics } from "./pixel-grid.ts";
 
-/** pixelScale / pixelGap 只在像素档起作用（0.2.31）：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素。 */
-export interface ReaderPrefs { fontSize: number; lineHeight: number; fontFamily: "sans" | "serif" | "pixel"; widthTier: "novel" | "classic"; pixelScale: number; pixelGap: number }
+/** pixelScale / pixelGap / pixelWidth 只在像素档起作用：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素；
+ *  pixelWidth = 西文字几列宽（0.2.42）：5 = 和汉字一样占 6 列的格子（等宽）；3 = 占 4 列（3 列字 + 1 列空）。 */
+export interface ReaderPrefs { fontSize: number; lineHeight: number; fontFamily: "sans" | "serif" | "pixel"; widthTier: "novel" | "classic"; pixelScale: number; pixelGap: number; pixelWidth: 3 | 5 }
 export interface TxtReaderDeps {
   container: HTMLElement;
   onPosition: (a: Anchor) => void;
@@ -64,56 +66,56 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
   const titleOf = (i: number): string => { const ch = chapters[i]; if (!ch) return ""; if (ch.synthetic === "head") return d.text.head; if (ch.synthetic === "whole") return d.text.whole; return ch.title || d.text.chapterN(i + 1); };
   const maxScroll = () => Math.max(0, c.scrollHeight - c.clientHeight);
 
-  // ── 像素档的格子（0.2.31）：字像素要正好落在整数个物理像素上才清楚 ──
-  //   字号 = 8 × 倍数 / 设备像素比（CSS px）；行高 = (8 + 行距) 个字像素；正文栏宽 = 整数个 6 像素宽的格子；
-  //   正文栏左边按物理像素取整（居中算出来常是半个像素）。容器尺寸、像素比一变就重算。
+  // ── 像素档：格子和液晶点阵的算法在 pixel-grid.ts，这里只把结果交给 CSS ──
+  //   容器尺寸、像素比、主题一变就重算。
   let prefs: ReaderPrefs | null = null;
   function layoutPixel(): void {
-    if (!prefs || prefs.fontFamily !== "pixel") return;
+    if (!prefs || prefs.fontFamily !== "pixel") { c.dataset.dots = ""; c.style.removeProperty("--px-over"); c.style.removeProperty("--px-under"); return; }
     const dpr = window.devicePixelRatio || 1;
-    const px = prefs.pixelScale / dpr, cell = 6 * px;
-    const avail = Math.min(c.clientWidth - 28, READER_WIDTH_PX[prefs.widthTier]);
-    const width = Math.max(4, Math.floor(avail / cell)) * cell;
-    // 栏左边对齐到物理像素：Chrome 排版的位置只取 1/64 CSS px 的整数倍，像素比 1.25 时大多数物理像素位置写不出来 →
-    // 只对齐到「既是整物理像素、又是 1/64 的整数倍」的位置（1.25 = 每 5 个物理像素一个，2 = 每个都行）
-    let step = 1; while (step < 64 && Math.abs((step / dpr) * 64 - Math.round((step / dpr) * 64)) > 1e-6) step++;
-    const left = c.getBoundingClientRect().left + c.clientLeft;
-    const ml = (Math.round(((left + (c.clientWidth - width) / 2) * dpr) / step) * step) / dpr - left;
-    c.style.setProperty("--txt-font-size", `${8 * px}px`);
-    c.style.setProperty("--txt-line-height", String((8 + prefs.pixelGap) / 8));
-    c.style.setProperty("--px-inner-width", `${width}px`);
-    c.style.setProperty("--px-inner-ml", `${Math.max(0, ml)}px`);
-    // 点阵（液晶主题下才画，styles.css）：格子边上一条 1 物理像素的缝。行距是奇数行时，字在行里往下错半个字像素（行高平分上下）→ 网格跟着错。
-    c.style.setProperty("--px-unit", `${px}px`);
-    // 缝：比例 × 倍数 = 几个物理像素；不到 1 个 → 画 1 个、浓度按比例减（子像素细线）；够 1 个以上 → 取整、实色
-    const seam = PIXEL_SEAM_RATIO * prefs.pixelScale;
-    c.style.setProperty("--px-line", `${Math.max(1, Math.round(seam)) / dpr}px`);
-    c.style.setProperty("--px-seam-alpha", `${Math.round(Math.min(1, seam) * 100)}%`);
-    const hl = Math.round((prefs.pixelGap * prefs.pixelScale) / 2) / dpr;   // 半个行距 = 字在行里往下错多少
-    c.style.setProperty("--px-grid-y", `${(Math.round((prefs.pixelGap * prefs.pixelScale) / 2) % prefs.pixelScale) / dpr}px`);
-    // 1602 式：没亮的点只在每个字的 5×8 里，字和字之间那一列、行距那几行不画点
-    c.style.setProperty("--px-cell", `${cell}px`);
-    c.style.setProperty("--px-glyph-w", `${5 * px}px`);
-    c.style.setProperty("--px-lh", `${(8 + prefs.pixelGap) * px}px`);
-    c.style.setProperty("--px-hl", `${hl}px`);
-    c.style.setProperty("--px-hl-end", `${hl + 8 * px}px`);
-    // 格子图块的尺寸：一块装「像素比」个周期 → 正好是整数个 CSS 像素（Chrome 排版只取 1/64 像素，像素比 3 时一个点 7/3 像素写不准、越铺越偏）
-    const tiles = Math.max(1, Math.round(dpr));
-    c.style.setProperty("--px-tile-u", `${px * tiles}px`);
-    c.style.setProperty("--px-tile-cw", `${cell * tiles}px`);
-    c.style.setProperty("--px-tile-lh", `${(8 + prefs.pixelGap) * px * tiles}px`);
-    // ×2 时一条缝就占半个点，不画；像素比不是整数（Windows 125% / 150%）时浏览器画渐变不对齐物理像素、缝会糊，也不画（冒烟 1.25 实测）
-    c.dataset.dots = prefs.pixelScale >= 3 && Number.isInteger(dpr) ? "1" : "";
-    alignPixelTitle(width / cell);
+    const m = pixelMetrics({ scale: prefs.pixelScale, gap: prefs.pixelGap, dpr, containerLeft: c.getBoundingClientRect().left + c.clientLeft, containerWidth: c.clientWidth, maxWidth: READER_WIDTH_PX[prefs.widthTier] });
+    c.style.setProperty("--txt-font-size", `${m.fontSize}px`);
+    c.style.setProperty("--txt-line-height", String(m.lineHeight));
+    c.style.setProperty("--px-inner-width", `${m.width}px`);
+    c.style.setProperty("--px-inner-ml", `${m.marginLeft}px`);
+    // 点阵只有液晶主题画（styles.css）；图块里的缝是底色，所以换主题也要重画
+    const lcd = document.documentElement.dataset.theme === "lcd";
+    const tiles = lcd ? dotTiles({ scale: prefs.pixelScale, gap: prefs.pixelGap, dpr, style: prefs.pixelWidth === 5 ? "cells" : "full", bg: getComputedStyle(c).getPropertyValue("--bg-0").trim() || "#000" }) : null;
+    c.dataset.dots = tiles ? "1" : "";
+    c.style.setProperty("--px-over", tiles ? tiles.over.url : "none");
+    c.style.setProperty("--px-over-size", tiles ? `${tiles.over.w}px ${tiles.over.h}px` : "auto");
+    c.style.setProperty("--px-under", tiles?.under ? tiles.under.url : "none");
+    c.style.setProperty("--px-under-size", tiles?.under ? `${tiles.under.w}px ${tiles.under.h}px` : "auto");
+    alignPixelChapter(m);
   }
-  /** 像素档的章标题：整行居中时左右剩奇数格，标题会错开半个字、落在两个字格中间（点阵的缝从字中间穿过）。
-   *  改成左对齐 + 左边空 ⌊(一行几格 − 标题几个字) / 2⌋ 格；标题比一行长就从头排。每个字都是一格宽（等宽字体）。 */
-  function alignPixelTitle(cols?: number): void {
-    const h = c.querySelector<HTMLElement>(".txt-chapter-title"); if (!h) return;
-    if (!prefs || prefs.fontFamily !== "pixel") { h.style.removeProperty("--px-title-pad"); return; }
-    const n = [...(h.textContent ?? "")].length;
-    cols ??= Math.round(parseFloat(c.style.getPropertyValue("--px-inner-width")) / parseFloat(c.style.getPropertyValue("--px-cell")));
-    h.style.setProperty("--px-title-pad", String(n < cols ? Math.floor((cols - n) / 2) : 0));
+  /** 每次换章 / 重排之后，把这一章对到格子上（两件事）：
+   *  ① 章的上沿落在整数个物理像素上。它上面的翻章栏高度随界面字体走，像素比不是整数时上沿常停在半个物理像素上：字被浏览器
+   *    逐行挪到整像素，点阵图块却照原位置画 → 缝糊掉、和字错开。补一点上边距，补到「既是整 CSS 像素、又是整物理像素」的位置。
+   *  ② 章标题居中：让浏览器居中会停在半个字像素上。改成左对齐 + 左边空出一段：量标题实际多宽，空白对半分、往下取整到
+   *    一格（5 宽：每个字正好落在点阵的字格里）或一个字像素（3 宽：西文 4 列、汉字 6 列，没有统一的格）。标题比一行长就从头排。 */
+  let lastMetrics: PixelMetrics | null = null;
+  function alignPixelChapter(m: PixelMetrics | null = lastMetrics): void {
+    lastMetrics = m;
+    const sec = c.querySelector<HTMLElement>(".txt-chapter"); if (!sec) return;
+    const h = sec.querySelector<HTMLElement>(".txt-chapter-title");
+    const pixel = !!prefs && prefs.fontFamily === "pixel" && !!m;
+    sec.style.removeProperty("--px-top-pad");
+    if (!pixel) { h?.style.removeProperty("--px-title-pad"); return; }
+    const q = dprFraction(window.devicePixelRatio || 1)?.q ?? 1;
+    const top = sec.getBoundingClientRect().top - c.getBoundingClientRect().top - c.clientTop + c.scrollTop;   // 不补时上沿在哪
+    sec.style.setProperty("--px-top-pad", `${Math.ceil(top / q - 1e-6) * q - top}px`);
+    if (!h) return;
+    h.style.removeProperty("--px-title-pad");
+    const r = document.createRange(); r.selectNodeContents(h);
+    const box = r.getBoundingClientRect(), snap = prefs!.pixelWidth === 5 ? CELL_COLS * m!.unit : m!.unit;
+    if (box.height > m!.fontSize * m!.lineHeight * 1.5 || box.width >= m!.width) return;   // 折成两行了
+    h.style.setProperty("--px-title-pad", `${Math.floor((m!.width - box.width) / 2 / snap + 1e-6) * snap}px`);
+  }
+  // 翻章栏的高度变了（界面字体晚到、窗口变窄折行）= 章的上沿挪了：盯着正文栏的尺寸
+  const innerWatch = typeof ResizeObserver === "function" ? new ResizeObserver(() => alignPixelChapter()) : null;
+  // 字体晚到（标题的宽度变了）、换主题（点阵的底色变了）都要重算
+  if (typeof document !== "undefined") {
+    document.fonts?.addEventListener?.("loadingdone", () => alignPixelChapter());
+    if (typeof MutationObserver === "function") new MutationObserver(() => layoutPixel()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
   let dprQuery: MediaQueryList | null = null;
   function watchDpr(): void {   // 换显示器 / 缩放页面 = 像素比变了，容器尺寸不一定变
@@ -177,7 +179,8 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
     inner.appendChild(sec);
     inner.appendChild(nav("bottom"));
     c.appendChild(inner);
-    alignPixelTitle();
+    alignPixelChapter();
+    innerWatch?.disconnect(); innerWatch?.observe(inner);
     // restore frac：一帧后再校准一次（字体晚加载高度会变）
     restoring = true;
     const yf = pendingFrac ?? 0; pendingFrac = null;
@@ -291,6 +294,7 @@ export function createTxtReader(d: TxtReaderDeps): TxtReader {
       c.style.setProperty("--txt-line-height", String(p.lineHeight));
       c.style.setProperty("--txt-max-width", `${READER_WIDTH_PX[p.widthTier]}px`);
       c.dataset.fontFamily = p.fontFamily;
+      c.dataset.pixelWidth = String(p.pixelWidth);
       layoutPixel();
     },
     touched: () => touchedFlag,

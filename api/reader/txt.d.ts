@@ -1,5 +1,6 @@
 import type { Chapter, Anchor, LiveUpdate } from "../chapters/index.ts";
-/** pixelScale / pixelGap 只在像素档起作用（0.2.31）：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素。 */
+/** pixelScale / pixelGap / pixelWidth 只在像素档起作用：一个字像素 = pixelScale 个物理像素；两行之间空 pixelGap 行字像素；
+ *  pixelWidth = 西文字几列宽（0.2.42）：5 = 和汉字一样占 6 列的格子（等宽）；3 = 占 4 列（3 列字 + 1 列空）。 */
 export interface ReaderPrefs {
     fontSize: number;
     lineHeight: number;
@@ -7,6 +8,7 @@ export interface ReaderPrefs {
     widthTier: "novel" | "classic";
     pixelScale: number;
     pixelGap: number;
+    pixelWidth: 3 | 5;
 }
 export interface TxtReaderDeps {
     container: HTMLElement;

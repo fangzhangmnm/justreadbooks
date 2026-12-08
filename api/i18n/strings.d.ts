@@ -1025,8 +1025,8 @@ export declare const S: {
         readonly en: "Pixel (beta)";
     };
     readonly "settings.pixelFontNote": {
-        readonly zh: "像素字体是 TinyChinese 内测版：5×7 的汉字，还没画完，缺的字显示成方框；以后会更新，也可能拿掉。字号按整数倍放大，屏幕上的每个点都是清楚的方块。";
-        readonly en: "The pixel font is a TinyChinese beta: 5×7 Chinese glyphs, not finished yet, so missing characters show as boxes. It may change or be removed later. Sizes are whole-number multiples, so every dot on screen is a crisp square.";
+        readonly zh: "像素字体是 TinyChinese 内测版：5×7 的汉字，还没画完，缺的字显示成方框；以后会更新，也可能拿掉。字号按整数倍放大，屏幕上的每个点都是清楚的方块。西文字宽：3 宽 = 字母数字占 4 列，液晶主题下整面都是点；5 宽 = 和汉字一样占 6 列，液晶主题下每个字一格。";
+        readonly en: "The pixel font is a TinyChinese beta: 5×7 Chinese glyphs, not finished yet, so missing characters show as boxes. It may change or be removed later. Sizes are whole-number multiples, so every dot on screen is a crisp square. Latin width: 3 wide = letters and digits take 4 columns, and the LCD theme shows dots everywhere; 5 wide = 6 columns like Chinese characters, and the LCD theme shows one cell per character.";
     };
     readonly "settings.pixelScale": {
         readonly zh: "字号（倍数）";
@@ -1039,6 +1039,18 @@ export declare const S: {
     readonly "settings.pixelGap": {
         readonly zh: "行距（像素）";
         readonly en: "Line gap (pixels)";
+    };
+    readonly "settings.pixelWidth": {
+        readonly zh: "西文字宽";
+        readonly en: "Latin width";
+    };
+    readonly "settings.pixelWidth3": {
+        readonly zh: "3 宽（窄）";
+        readonly en: "3 wide (narrow)";
+    };
+    readonly "settings.pixelWidth5": {
+        readonly zh: "5 宽（等宽）";
+        readonly en: "5 wide (monospace)";
     };
     readonly "settings.pixelFontCredit": {
         readonly zh: "像素字体：TinyChinese 内测版，汉字由作者自己画；没画的字借 k6x8（© 門真なむ，littlelimit.net，可自由使用、修改、再发布）。";
