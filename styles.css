@@ -82,6 +82,8 @@ body { background: var(--bg-0); color: var(--ink); font-family: var(--font-ui); 
 .hidden { display: none !important; }
 .ico { width: 18px; height: 18px; display: inline-block; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .surface { position: relative; height: 100dvh; overflow: hidden; }
+.ios-status-fill { position: fixed; top: 0; left: 0; right: 0; height: 11px; z-index: calc(var(--z-chrome) - 1); background-color: var(--bg-0); pointer-events: none; }   /* 状态栏填色条（index.html 里的说明）：在正文和液晶屏框之上、顶栏之下 */
+:root[data-theme="lcd"] body:has(.reader[data-shell="1"]) .ios-status-fill { background-color: var(--shell); }   /* 液晶外框时屏外是塑料色 */
 
 /* ── 顶栏（贴边件地板：--top-floor）── */
 .top-bar {

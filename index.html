@@ -163,6 +163,8 @@
 </svg>
 <!-- ICON-SPRITE:END -->
 
+    <!-- 状态栏填色条：iOS 26/27 主屏 app 在顶部正中往下 4px 找铺满宽度、底色不透明的 fixed 元素，拿它的颜色填状态栏，找不到就加模糊带。阅读时顶栏藏着、正文不是 fixed，所以放这一条（落在正文顶上那片空白里）；书架、目录、设置和露出来的顶栏都在它上面。见家族根 ai-docs/20261210-ios-standalone-top-blur-bottom-gap-survey.md -->
+    <div class="ios-status-fill" aria-hidden="true"></div>
     <main class="surface" aria-label="读书" data-i18n-aria="ui.appTitle">
       <header class="top-bar" id="topBar">
         <button class="menu-button" id="libraryButton" type="button" aria-label="书架" data-i18n-aria="ui.shelf" data-i18n-title="ui.shelf"><svg class="ico" aria-hidden="true"><use href="#bookshelf"/></svg></button>
@@ -355,6 +357,6 @@
       </div>
     </div>
 
-    <script type="module" src="./dist/jrb-90a71c79b990.mjs"></script>
+    <script type="module" src="./dist/jrb-890aeb76527d.mjs"></script>
   </body>
 </html>
