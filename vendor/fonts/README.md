@@ -31,10 +31,10 @@ SIL OFL 1.1：可随软件再分发；不得单独售卖字体文件；随附版
 
 | 文件 | 是什么 |
 |---|---|
-| `tinychinese.woff2` | TinyChinese 0.1.7 暂行版，**5 宽**：6×8 格子、汉字 5×7，西文等宽 5 像素宽，每个字占 6 列。3982 字形（作者自己画的 3353 + k6x8 629），3500 字表缺 315。sha256 `e02cbb25ccf9f51f8312c2e8d0d0f304d6e4d90e79b5095caf6353d1e4c3809b` |
-| `tinychinese-3w.woff2` | 同一版的 **3 宽**（字体名 `TinyChinese 3w`；0.2.42 起）：有 3 宽字形的 130 个字（ASCII 字母数字标点和几个共用符号）占 4 列，别的字和 5 宽那份一样占 6 列。sha256 `a8a5b364c514bf3ca08145b7e38d393ddaeb119d34878ec5e2a83f7ca4bedeb0` |
-| `tinychinese-tofu.woff2` | 缺字方框：汉字、中文符号、全角区的每个码位都指向同一个 5×7 方框。排在后面，没画的字显示方框、不被浏览器换成系统字体（user 12-05「显示方框」）。两份字体共用。sha256 `c0a96fc07001d3cde6346d01892b2d8c3b2c258d747b2d1fa8beb29c8dec71de` |
+| `tinychinese.woff2` | TinyChinese 0.1.8 暂行版，**5 宽**：6×8 格子、汉字 5×7，西文等宽 5 像素宽，每个字占 6 列。4184 字形（作者自己画的 3678 + k6x8 506），3500 字表缺 188。sha256 `8122417245c28da3dbf75e220f2d028a81179817db4f60f92b545dac0934bdd2` |
+| `tinychinese-3w.woff2` | 同一版的 **3 宽**（字体名 `TinyChinese 3w`；0.2.42 起）：有 3 宽字形的 130 个字（ASCII 字母数字标点和几个共用符号）占 4 列，别的字和 5 宽那份一样占 6 列。sha256 `8725bd9c5bdad749ecc10f5f041c1a65e78ab6b1e52e7df6d6d6fbfecaac14cc` |
+| `tinychinese-tofu.woff2` | 缺字方框：汉字、中文符号、全角区的每个码位都指向同一个 5×7 方框。排在后面，没画的字显示方框、不被浏览器换成系统字体（user 12-05「显示方框」）。两份字体共用。sha256 `8658f416a0db8041326544a346eec8e1c86a159c4800157f62526a11bd8ce513` |
 
-- **出处**：私有仓 `~/jupyter/20261204 Fonts and Glyphs/20261204 TinyChinese/`（commit `110432b`，v0.2.42 起，0.1.7；v0.2.41 是 0.1.6 / `d59c279`；v0.2.40 是 0.1.4 / `3ea5165`，v0.2.39 是 0.1.3 / `ce1b9cb`，v0.2.31–0.2.38 是 0.1.2 / `c90bf2a`），`scripts/build_font.py` 从字模台导出生成的 `dist/TinyChinese.woff2`、`dist/TinyChinese-3w.woff2`、`dist/TinyChinese-Tofu.woff2`，逐字节拷过来。**换字体 = 那边重跑流程，再拷过来、改这里的哈希。**
+- **出处**：私有仓 `~/jupyter/20261204 Fonts and Glyphs/20261204 TinyChinese/`（commit `7a79da4`，v0.2.46 起，0.1.8；v0.2.42–0.2.45 是 0.1.7 / `110432b`；v0.2.41 是 0.1.6 / `d59c279`；v0.2.40 是 0.1.4 / `3ea5165`，v0.2.39 是 0.1.3 / `ce1b9cb`，v0.2.31–0.2.38 是 0.1.2 / `c90bf2a`），`scripts/build_font.py` 从字模台导出生成的 `dist/TinyChinese.woff2`、`dist/TinyChinese-3w.woff2`、`dist/TinyChinese-Tofu.woff2`，逐字节拷过来。**换字体 = 那边重跑流程，再拷过来、改这里的哈希。**
 - **许可**：汉字字形是作者自己画的；其余字形取自 k6x8（© 門真なむ，littlelimit.net，原文「Unlimited permission is granted to use, copy, and distribute them, with or without modification, either commercially or noncommercially」）。设置 →「应用」栏有署名行。
 - **JRB 怎么用**：`src/fonts.ts loadPixelFaces(width)` 取当前字宽那一份和缺字方框，family = `JRB Pixel`（5 宽）/ `JRB Pixel 3w`（3 宽）/ `JRB Pixel Tofu`；只有像素档才取，首帧之后才取。格子和点阵由 `src/reader/pixel-grid.ts` 算。edited by Claude Fable 5.2 2026-12-08
