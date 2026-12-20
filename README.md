@@ -94,4 +94,4 @@ test/                  node 测试 + boot smoke；api/ = tsc 签名树
 
 ### License
 
-MIT
+MITNC-1.0 (https://github.com/the-shop/mitnc; see `LICENSE`).
